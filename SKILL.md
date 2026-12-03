@@ -97,9 +97,9 @@ These pages are AI summaries of public sources, not Conor's view, and he hasn't 
 **Known gaps.** The concept and case pages don't cover skip links, live regions, or focus management in dialogs and single-page apps. The W3C files now do: WCAG 2.4.1 Bypass Blocks, 4.1.3 Status Messages and 2.4.3 Focus Order; APG's dialog and alert patterns. APG has no page on general live regions or single-page-app route changes. For those, say the skill doesn't cover them and use your own knowledge.
 
 ### 0. Scope first
-Ask the owner: who uses this, on what devices, and which one task matters most? Pick one real task to follow end to end. (`audit-vs-critique`) Write the review's aim as one question about that task ("Can a recruiter open a case study and get in touch?"). It opens the report and the written review.
+**Before any scan, ask the owner three questions and wait for the answers:** who uses this, on what devices, and which one task matters most? Ask even when the request names only a URL. The answers set the task, the pages and the severity of every finding. Pick one real task to follow end to end. (`audit-vs-critique`) Write the review's aim as one question about that task ("Can a recruiter open a case study and get in touch?"). It opens the report and the written review.
 
-If no one can answer, don't stop. Say so in the report, state the scope you assumed, and keep it small: the one task the person named (or the most obvious one), on desktop and phone, for a general audience that includes keyboard and screen-reader users.
+Assume a scope only when the owner says to go ahead without answering, or when no one can answer (an unattended or scheduled run). Then say so in the report, state the scope you assumed, and keep it small: the one task the person named (or the most obvious one), on desktop and phone, for a general audience that includes keyboard and screen-reader users.
 
 If the folder holds several pages or prototypes, review the one the person named. List the others as not reviewed.
 
