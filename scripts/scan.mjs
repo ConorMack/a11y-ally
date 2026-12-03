@@ -89,8 +89,8 @@ let browser;
 try {
   browser = await chromium.launch();
 } catch (e) {
-  console.error("SCAN_SETUP_NEEDED: Chromium is not installed for Playwright.");
-  console.error(`Run once:  cd "${here}" && npx playwright install chromium`);
+  console.error("SCAN_SETUP_NEEDED: Playwright can't start its browser. The installed packages and the downloaded browser may not match.");
+  console.error(`Run once:  cd "${here}" && npm run setup`);
   console.error(String(e.message || e).split("\n")[0]);
   process.exit(2);
 }
