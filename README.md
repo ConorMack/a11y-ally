@@ -44,6 +44,15 @@ Papers and articles are cited, not copied. W3C's Understanding docs are linked, 
 
 Your app and its code never need to come back to me. If it helps to talk through a finding, just ask.
 
+## Tell me what broke
+
+I want to know where it fails. Open an issue on this repo and pick a form:
+- **Something went wrong:** setup, a crash, a fix that didn't save.
+- **It missed something or got it wrong:** a missed problem, a false alarm, a bad fix or a wrong label. These help most.
+- **Support my builder:** the next site builder you need guides for.
+
+Please leave out passwords, keys, private URLs and anyone's personal details.
+
 ## License
 
 Free to use, change and share. Code is MIT (`LICENSE`). Writing is CC BY 4.0 (`LICENSE-CONTENT.md`): reuse it, just credit me. The W3C files keep their own licenses (`NOTICE.md`). Built on WCAG 2.2 and the ARIA Authoring Practices Guide. Not affiliated with or endorsed by W3C.

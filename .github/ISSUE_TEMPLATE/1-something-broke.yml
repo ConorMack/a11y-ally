@@ -1,0 +1,74 @@
+name: Something went wrong
+description: Setup failed, a script crashed, a fix didn't save, or the report looks broken.
+title: "[Broke] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying A11y Ally. Short is fine. Please leave out passwords, API keys, private URLs and anyone's personal details.
+  - type: dropdown
+    id: step
+    attributes:
+      label: Which step went wrong?
+      options:
+        - Install or setup (npm run setup)
+        - Scan (scan.mjs or site.mjs)
+        - Keyboard pass (explore.mjs)
+        - Motion check (motion.mjs)
+        - Report (report.mjs or the HTML report)
+        - Fixing a code site
+        - Fixing a Framer site
+        - Squarespace guide
+        - css-check.mjs
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: builder
+    attributes:
+      label: What is the site built with?
+      options:
+        - Code (React, Next, plain HTML, other)
+        - Framer
+        - Squarespace
+        - Webflow
+        - Wix
+        - WordPress
+        - Shopify
+        - Something else
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: asked
+    attributes:
+      label: What did you ask Claude to do?
+      placeholder: "Review the home page and the contact form at http://localhost:3000"
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error or terminal output
+      description: Paste the last lines. Remove anything private first.
+      render: shell
+  - type: input
+    id: env
+    attributes:
+      label: Your setup
+      placeholder: "macOS 15, Node 22, Claude Code desktop app, skill copied on 2026-12-03"
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed passwords, keys, private URLs and personal details from this report.
+          required: true

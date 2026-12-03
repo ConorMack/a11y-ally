@@ -1,0 +1,66 @@
+name: It missed something or got it wrong
+description: A problem it didn't find, a false alarm, a wrong fix, or the wrong evidence label.
+title: "[Accuracy] "
+labels: ["accuracy"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        These reports matter most. Every finding is meant to say how it was found, so tell me where that was off. Please leave out private URLs and personal details.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of mistake?
+      options:
+        - It missed a real problem
+        - It flagged something that isn't a problem
+        - The fix it suggested was wrong or made things worse
+        - The evidence label was wrong (e.g. "tool-verified" for a guess)
+        - The severity was off
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: said
+    attributes:
+      label: What did the review say?
+      description: Paste the finding, or describe it. Leave blank if it said nothing.
+  - type: textarea
+    id: actual
+    attributes:
+      label: What's actually true?
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How do you know?
+      description: For example, tested with VoiceOver or NVDA, checked the code, used another tool, or lived experience. Any of these count.
+    validations:
+      required: true
+  - type: dropdown
+    id: builder
+    attributes:
+      label: What is the site built with?
+      options:
+        - Code
+        - Framer
+        - Squarespace
+        - Webflow
+        - Wix
+        - WordPress
+        - Shopify
+        - Something else
+        - Not sure
+  - type: input
+    id: wcag
+    attributes:
+      label: WCAG criterion, if you know it
+      placeholder: "1.4.3 Contrast (Minimum)"
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed passwords, keys, private URLs and personal details from this report.
+          required: true

@@ -1,0 +1,29 @@
+name: Support my builder
+description: Ask for fix guidance for a site builder it doesn't cover yet.
+title: "[Builder] "
+labels: ["builder-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A11y Ally reviews any site, but it only has editor guides for Framer and Squarespace, and agent fixes for code sites and Framer. Tell me which builder you need next.
+  - type: input
+    id: builder
+    attributes:
+      label: Which builder?
+      placeholder: "Webflow"
+    validations:
+      required: true
+  - type: textarea
+    id: want
+    attributes:
+      label: What would help most?
+      description: For example, editor steps for common fixes, or Claude making the changes for you.
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can test a draft guide on my own site.
