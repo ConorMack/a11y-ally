@@ -4,7 +4,12 @@ From Conor. A Claude Code skill for reviewing an app's UI and accessibility. It 
 
 ## Install
 
-1. Copy this folder to `~/.claude/skills/a11y-ally/`.
+1. Clone it into your Claude skills folder:
+
+   ```bash
+   git clone https://github.com/ConorMack/a11y-ally.git ~/.claude/skills/a11y-ally
+   ```
+
 2. One-time setup for the scan (needs Node 18+, downloads about 150 MB for Chromium):
 
    ```bash
