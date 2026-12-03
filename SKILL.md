@@ -323,7 +323,7 @@ Use this only when Framer's own agent tools are connected in this session (the `
    - Test it first: `node "<this skill's folder>/scripts/css-check.mjs" <url> --css "<rule>" --target "<selector>" --toggle "<theme toggle selector>"`. Ship it only if the verdict says it fixes failures and creates none. Show the owner the table.
    - With the owner's yes, write it with `framer.setCustomCode({ location: "headEnd", html: "<style>/* a11y-ally: <finding> */ <rule></style>" })`. This is the agent's own code slot, separate from the owner's Site Settings code. Read it back with `framer.getCustomCode()`. To undo, set `html` to `null`.
    - Tell the owner it's a patch, and give the lasting fix as a guide-path step (for a blockquote: Assets → Blockquote Styles → text colour). Once they make that change, clear the override.
-   - Untested until it's been published and re-scanned on a real site. Say so until then.
+   - Tested once (conoramack.com, 2026-12-03): the publish preview listed 0 changes, but the override did go live on publish. color-contrast went from 3 to 0 on desktop and phone, with none created in dark mode or after the toggle. After publishing, check that the `<style>` is in the live HTML before you re-scan.
 8. **Publishing is the owner's call.** Ask before publishing. Then re-scan the live URL with the same flags and compare, as in the code path. Report it the same way. Framer's publish preview can't be scanned unless the project has staging: on a project without it, the preview returns only the live URL, so the first scan of a change is after publishing. `compare.mjs` only diffs axe rules; for heading changes, check `headings` in the new scan JSON instead.
 
 ## Questions about the wiki
