@@ -166,6 +166,22 @@ for (const url of opts.urls) {
     });
     report.violations = results.violations.map(trim);
     report.incomplete = results.incomplete.map(trim);
+    // Where each element sits on the full-page screenshot, so the report can pin it (action list).
+    // Page coordinates in CSS pixels; pageSize is the document size the full-page screenshot shows.
+    try {
+      const firstSel = (n) => (Array.isArray(n.target) ? n.target[0] : n.target);
+      const all = [...report.violations, ...report.incomplete];
+      const geo = await page.evaluate((sels) => {
+        const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width || r.height ? { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height } : null; };
+        const one = (s) => { try { return box(document.querySelector(s)); } catch { return null; } };
+        return {
+          pageSize: { w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight },
+          boxes: Object.fromEntries(sels.map((s) => [s, one(s)])),
+        };
+      }, [...new Set(all.flatMap((v) => v.nodes.map(firstSel)).filter((s) => typeof s === "string"))]);
+      report.pageSize = geo.pageSize;
+      for (const v of all) for (const n of v.nodes) { const b = geo.boxes[firstSel(n)]; if (b) n.box = b; }
+    } catch {}
     // Close-ups: the first 3 elements of each violated rule (up to 24 in all), so the
     // report can show what failed. Then contrast axe couldn't decide (text over images,
     // gradients, overlaps), so the reviewer can judge it by eye: always `inferred`.
@@ -297,7 +313,8 @@ for (const url of opts.urls) {
         out.push({ i: i++, sel: sel(el), tag: el.tagName.toLowerCase(), alt: el.hasAttribute("alt") ? el.getAttribute("alt") : null, ariaLabel: el.getAttribute("aria-label"),
           role: el.getAttribute("role"), hidden: el.getAttribute("aria-hidden") === "true" || ["presentation", "none"].includes(el.getAttribute("role")),
           src: src.startsWith("data:") ? "(inline image data)" : src.split("?")[0].split("/").pop().slice(0, 80), srcFull: src.startsWith("data:") ? src : src.split("?")[0],
-          near, w: Math.round(el.getBoundingClientRect().width), h: Math.round(el.getBoundingClientRect().height) });
+          near, w: Math.round(el.getBoundingClientRect().width), h: Math.round(el.getBoundingClientRect().height),
+          box: (({ left, top, width, height }) => ({ x: left + scrollX, y: top + scrollY, w: width, h: height }))(el.getBoundingClientRect()) });
       }
       return out;
     });

@@ -110,8 +110,8 @@ function add(url, vp, f) {
   // keyExtra keeps findings apart that share a selector but differ in substance (e.g. per-viewport contrast verdicts).
   const key = `${url}|${f.kind}|${f.sel || ""}|${f.title}|${f.keyExtra || ""}`;
   const same = findings.find((x) => x.key === key);
-  if (same) { if (!same.viewports.includes(vpName(vp))) same.viewports.push(vpName(vp)); if (!same.img && f.img) same.img = f.img; if (f.frames) same.frames = [...(same.frames || []), ...f.frames]; return; }
-  findings.push({ key, url, viewports: [vpName(vp)], ...f });
+  if (same) { if (f.box) (same.boxes ||= {})[vpName(vp)] = f.box; if (!same.viewports.includes(vpName(vp))) same.viewports.push(vpName(vp)); if (!same.img && f.img) same.img = f.img; if (f.frames) same.frames = [...(same.frames || []), ...f.frames]; return; }
+  findings.push({ key, url, viewports: [vpName(vp)], ...f, boxes: f.box ? { [vpName(vp)]: f.box } : {} });
 }
 // File name first: desktop and mobile close-ups of the same element share a selector but not a file.
 const judgmentFor = (shot) => (shot.file && notes.judgments?.[basename(shot.file)]) || notes.judgments?.[shot.target];
@@ -167,7 +167,7 @@ for (const [url, p] of pages) for (const [vp, v] of Object.entries(p.views)) {
   if (s && !s.error) {
     for (const r of s.violations || []) for (const n of r.nodes) add(url, vp, {
       kind: "axe:" + r.id, sel: n.target.join(" "), title: r.help, severity: sevOfImpact(r.impact), label: "tool-verified", criterion: crit(r.tags) || "best practice",
-      detail: (n.summary || "").replace(/^Fix (any|all) of the following:\s*/i, "").replace(/\s+/g, " ").trim(), img: n.shot, before: n.html, rule: r.id,
+      detail: (n.summary || "").replace(/^Fix (any|all) of the following:\s*/i, "").replace(/\s+/g, " ").trim(), img: n.shot, before: n.html, rule: r.id, box: n.box,
       contrast: r.id === "color-contrast" ? parseContrast(n.summary, n.html) : null,
       hear: FIELD_RULES[r.id] ? fieldHear({ sel: n.target.join(" "), id: (n.target.join(" ").match(/#([\w-]+)/) || [])[1] }, "", FIELD_RULES[r.id]) : LANG_RULES.has(r.id) && s.language?.sample ? langHear(s.language, null) : ALT_RULES.has(r.id) ? altHear(n.target.join(" "), null, null) : NAME_RULES[r.id] ? nameHear(n.target.join(" "), NAME_RULES[r.id], r.id === "label-content-name-mismatch" ? attrOf(n.html, "aria-label") : "", r.id === "label-content-name-mismatch" ? textOf(n.html) : "") : undefined,
       more: [r.tags.includes("experimental") ? "From an experimental axe rule: treat it as strong evidence, not settled." : "", r.nodeCount > r.nodes.length ? `axe found ${r.nodeCount} elements; ${r.nodes.length} shown.` : ""].filter(Boolean).join(" ") });
@@ -219,7 +219,7 @@ for (const [url, p] of pages) for (const [vp, v] of Object.entries(p.views)) {
     if (im) {
       const crop = (i) => im.list.find((m) => m.i === i)?.crop;
       for (const q of im.quality || []) add(url, vp, { kind: "alt-quality", sel: q.sel, title: `Alt text ${q.text.split(":")[0]}: "${q.alt.length > 60 ? q.alt.slice(0, 60) + "…" : q.alt}"`, keyExtra: q.kind,
-        severity: "low", label: "inferred", criterion: "1.1.1", img: crop(q.i),
+        severity: "low", label: "inferred", criterion: "1.1.1", img: crop(q.i), box: im.list?.[q.i]?.box,
         detail: `The alt text ${q.text}. Image: ${q.src}. Only the owner knows why the image is there, so a person decides what the alt should say.`,
         hear: altHear(q.sel, crop(q.i), q.alt) });
       for (const d of im.duplicates || []) add(url, vp, { kind: "alt-duplicate", sel: d.images[0].sel, title: `${d.images.length} different images share the alt "${d.alt.slice(0, 60)}"`, severity: "low", label: "inferred", criterion: "1.1.1",
@@ -590,7 +590,7 @@ const fixView = (x) => `<div class="code fix"><p class="eyebrow">Fix${x.where ? 
   ${x.steps?.length ? `<ol>${x.steps.map((t) => `<li>${esc(t)}</li>`).join("")}</ol>` : ""}
   ${x.verify ? `<p class="muted">How to check it worked: ${esc(x.verify)}</p>` : ""}</div>`;
 const card = (f) => {
-  const id = `f${++n}`;
+  const id = `f${++n}`; f._id = id;
   const ev = LABELS.find((l) => l[0] === f.label)?.[1] || "not";
   const pic = f.img && img64(f.img);
   return `<article class="card" id="${id}" data-ev="${f.label}" data-sev="${f.severity}" aria-labelledby="${id}-h">
@@ -655,6 +655,77 @@ const pageSections = pageList.map((p, i) => {
   ${fs.length ? fs.map(card).join("\n") : `<p class="none">The tools found nothing to list on this page. That doesn't make it accessible; see "Still needs a person".</p>`}
   ${(() => { const sm = summaries.filter((f) => f.url === p.url); return sm.length ? `<details class="sums"><summary>Page summaries (${sm.length}): not problems</summary>${sm.map((f) => card(f).replace('class="card"', 'class="card summary-card"')).join("\n")}</details>` : ""; })()}
   <p class="none empty-filter" hidden>No findings on this page match the filter.</p>
+</section>`;
+}).join("\n");
+
+// ---------- action list (top of the report): one numbered fix per element and issue type ----------
+// Readers act on elements, not on tools: axe, the keyboard pass and the name checks often flag the same
+// control. Group those into one action, keep every label, and link to the evidence cards below.
+// Owner-facing text: drop source markers ("[1]", "(source 6)") and lines meant for agents building fixes.
+const ownerMd = (md = "") => md.split("\n").filter((l) => !/SKILL\.md|agent path/i.test(l)).join("\n").replace(/\s*\[\d+(?:,\s*\d+)*\]/g, "").replace(/\s*\((?:sources?|source) [\d, ]+\)/g, "");
+const firstBlock = (md = "") => mdBlock(ownerMd(md).split(/\n\s*\n/).find((b) => b.trim() && !/^\*\*(Show|Hear) it/.test(b.trim())) || "");
+const firstSentence = (md = "") => inline((ownerMd(md).replace(/\n/g, " ").match(/^.*?[.!?](\s|$)/) || [md])[0].trim().replace(/^[-*]\s*/, ""));
+const roleOf = (f) => /^<a\b/i.test(f.before || "") ? "link" : /^<button\b/i.test(f.before || "") || /role="button"/.test(f.before || "") ? "button" : "control";
+const thingOf = (f) => { const t = textOf(f.before || ""); return t ? `"${t.length > 40 ? t.slice(0, 40) + "…" : t}"` : ""; };
+const NAME_KINDS = /^(axe:(link-name|button-name|aria-command-name|input-button-name)|unnamed|vague-name|emoji-name)$/;
+const plainTitle = (f) => {
+  if (NAME_KINDS.test(f.kind)) return `The ${thingOf(f)} ${roleOf(f)} has no name a screen reader can say`.replace(/\s+/g, " ");
+  if (f.kind === "axe:color-contrast") return `Text is too faint to read${f.contrast?.sample ? `: "${f.contrast.sample.slice(0, 40)}"` : ""}`;
+  if (f.kind === "axe:page-has-heading-one") return "The page has no main heading";
+  if (f.kind === "alt-quality") return `An image's description is a file name`;
+  if (f.kind === "axe:image-alt") return "An image has no description";
+  return f.title;
+};
+const plainFix = (f, group) => {
+  if (f.contrast) { const cg = contrastGroups.find((g) => g.fg === f.contrast.fg.toLowerCase()); const best = cg?.proposal;
+    return best ? `<p>Darken the text to <strong>${esc(best.color)}</strong> (${best.ratios.map((r) => `${r.ratio}:1 on ${esc(r.bg)}`).join(", ")}). Calculated. It changes your brand colour, so it's your call.</p>` : `<p>Raise the contrast to at least ${esc(f.contrast.need)}:1.</p>`; }
+  const p = ISSUES.get(f.kind) || group.map((g) => ISSUES.get(g.kind)).find(Boolean);
+  return p?.fix ? firstBlock(p.fix) : "";
+};
+const evOrder = (l) => LABELS.findIndex((x) => x[0] === l);
+const HUMAN_ONLY = new Set(["needs-human-test", "not-checked"]);
+const pageShot = (url) => { const p = pages.get(url); if (!p) return null;
+  const v = Object.entries(p.views).find(([vp, v]) => vpBase(vp) === "desktop" && !vp.includes("§") && v.scan?.screenshot && v.scan?.pageSize)?.[1];
+  const px = v && pngSize(v.scan.screenshot);
+  return v ? { file: v.scan.screenshot, size: px ? { w: v.scan.pageSize.w, h: px.h * v.scan.pageSize.w / px.w } : v.scan.pageSize } : null; };
+// One element, however a tool wrote its selector: "button.framer-x" (keyboard pass) and ".framer-x" (axe).
+const lastSel = (f) => (f.sel || "").split(/\s+/).pop().replace(/^[a-z][\w-]*(?=[.#])/i, "");
+// The full-page screenshot can be taller than the document (fixed or overflowing content), so pins
+// scale to the image itself: PNG width and height sit at bytes 16-23.
+const pngSize = (file) => { try { const b = readFileSync(file); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; } catch { return null; } };
+const actionPages = [...new Set(findings.map((f) => f.url))].filter((u) => u !== "(site-wide)");
+let actionN = 0;
+const checkByHand = [];
+const actionView = actionPages.map((url) => {
+  const groups = new Map();
+  for (const f of findings.filter((x) => x.url === url && x.kind !== "note")) {
+    if (HUMAN_ONLY.has(f.label)) { checkByHand.push(f); continue; }
+    if (f.kind === "keyboard-path" && f.severity !== "high") continue; // its per-control problems have their own actions
+    const k = (f.sel ? lastSel(f) : f.kind) + "|" + (ISSUES.get(f.kind)?.file || f.kind);
+    (groups.get(k) || groups.set(k, []).get(k)).push(f);
+  }
+  const acts = [...groups.values()].map((g) => {
+    g.sort((a, b) => evOrder(a.label) - evOrder(b.label));
+    const lead = g.find((f) => f.kind.startsWith("axe:")) || g[0];
+    const box = g.map((f) => f.boxes?.desktop).find(Boolean)
+      || findings.find((x) => x.url === url && lead.sel && lastSel(x) === lastSel(lead) && x.boxes?.desktop)?.boxes.desktop;
+    return { g, lead, box, sev: g.map((f) => f.severity).sort((a, b) => sevOrder(a) - sevOrder(b))[0], labels: [...new Set(g.map((f) => f.label))].sort((a, b) => evOrder(a) - evOrder(b)) };
+  }).sort((a, b) => sevOrder(a.sev) - sevOrder(b.sev) || evOrder(a.labels[0]) - evOrder(b.labels[0]));
+  for (const a of acts) a.n = ++actionN;
+  const shot = pageShot(url), src = shot && img64(shot.file);
+  const pins = src ? acts.filter((a) => a.box).map((a) => `<a class="pin sev-${a.sev}" href="#a${a.n}" style="left:${pct(a.box.x, shot.size.w)};top:${pct(a.box.y, shot.size.h)}" aria-label="Fix ${a.n}: ${esc(plainTitle(a.lead))}">${a.n}</a>`).join("") : "";
+  const who = (a) => { const p = a.g.map((f) => ISSUES.get(f.kind)).find(Boolean); return p?.who ? `<p><span class="k">Who it affects</span> ${firstSentence(p.who)}</p>` : ""; };
+  const hid = "act-" + actionPages.indexOf(url);
+  return `<section class="actions" aria-labelledby="${hid}">
+  <h2 id="${hid}">${acts.length} thing${acts.length === 1 ? "" : "s"} to fix${actionPages.length > 1 ? ` on <code>${esc(pathOf(url))}</code>` : ""}</h2>
+  ${src ? `<figure class="pinmap"><div class="pinscroll"><div class="pinwrap"><img src="${src}" alt="The page as the scan saw it, with a numbered pin on each problem. The numbers match the list below.">${pins}</div></div><figcaption class="muted">Numbers match the fixes below. Problems with no single spot on the page have no pin.</figcaption></figure>` : ""}
+  <ol class="act-list">${acts.map((a) => `<li class="act" id="a${a.n}"><span class="num sev-${a.sev}" aria-hidden="true">${a.n}</span><div class="act-body">
+    <h3>${esc(plainTitle(a.lead))}</h3>
+    ${who(a)}
+    <div class="howfix"><span class="k">How to fix</span> ${plainFix(a.lead, a.g) || "<p>See the evidence.</p>"}</div>
+    <ul class="tags" aria-label="How it was found">${a.labels.map((l) => `<li class="tag ev-${LABELS.find((x) => x[0] === l)?.[1] || "not"}">${esc(l)}</li>`).join("")}<li class="tag sev-${a.sev}">${esc(a.sev === "unknown" ? "severity unknown" : a.sev)}</li>${a.lead.criterion && /^\d/.test(a.lead.criterion) ? `<li class="tag plain">WCAG ${esc(a.lead.criterion)}</li>` : ""}</ul>
+    <p class="muted">Evidence: ${a.g.map((f) => f._id ? `<a href="#${f._id}">${esc(f.title.length > 50 ? f.title.slice(0, 50) + "…" : f.title)}</a>` : esc(f.title)).join(" · ")}</p>
+  </div></li>`).join("")}</ol>
 </section>`;
 }).join("\n");
 
@@ -729,6 +800,22 @@ details summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:44
 .frames{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
 .frames-wrap{display:grid;gap:6px}
 .crop{overflow:hidden;border:1px solid var(--line);border-radius:6px;background:#fff}.crop img{display:block}
+.actions{display:grid;gap:18px}
+.pinmap{margin:0;display:grid;gap:6px}.pinscroll{border:1px solid var(--line);border-radius:10px;overflow:auto;background:#fff;max-height:70vh}.pinwrap{position:relative}
+.pinwrap img{display:block;width:100%;height:auto}
+.pin{position:absolute;transform:translate(-70%,-70%);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:700 .95rem/1 var(--body);color:#fff;text-decoration:none;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.pin.sev-high,.num.sev-high{background:#b3261e}.pin.sev-medium,.num.sev-medium{background:#8a5a00}.pin.sev-low,.num.sev-low{background:#3e6b2f}.pin.sev-unknown,.num.sev-unknown{background:#5b5f6b}
+.act-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.act{display:grid;grid-template-columns:36px minmax(0,1fr);gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;scroll-margin-top:16px}
+.act:target{outline:3px solid var(--accent)}
+.num{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 .95rem/1 var(--body)}
+.act-body{display:grid;gap:8px}.act-body h3{font-size:1.1rem}
+.k{font:600 .72rem/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:6px}
+.howfix{display:grid;gap:4px}.howfix ul{margin:0;padding-left:1.2rem}
+.hand{display:grid;gap:10px}.hand ul{margin:0;padding-left:1.2rem;display:grid;gap:6px}
+details.evidence{border-top:1px solid var(--line);padding-top:20px}
+details.evidence>summary{cursor:pointer;font-weight:650;font-size:1.15rem;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;min-height:44px}
+.evidence-body{display:grid;gap:36px;margin-top:20px}
 dl.legend{display:grid;grid-template-columns:max-content 1fr;gap:8px 14px;margin:0}dl.legend dd{margin:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style></head>
@@ -737,8 +824,14 @@ dl.legend{display:grid;grid-template-columns:max-content 1fr;gap:8px 14px;margin
   <p class="eyebrow">Accessibility review</p>
   <h1>${esc(title)}</h1>
   <p class="muted">${esc(new Date().toISOString().slice(0, 10))} · ${checkedPages} page(s) · ${esc(viewports.join(" and "))}${anyScan ? ` · axe-core ${esc(anyScan.axeVersion)}` : ""} · headless Chromium</p>
-  <p>This report lists what the tools and the reviewer found, with the evidence for each. It can't show that the site is accessible. Most problems need a person to find.</p>
+  <p>Start with the numbered fixes. Each one says how it was found. The tools can't show that a site is accessible, so the hand checks below matter too.</p>
 </header>
+${actionView}
+<section aria-labelledby="hand-h" class="hand"><h2 id="hand-h">Check these by hand</h2>
+<p class="muted">The tools couldn't decide these. A person needs to look.</p>
+<ul>${checkByHand.map((f) => `<li>${esc(f.title)}${f._id ? ` <a href="#${f._id}" class="muted">evidence</a>` : ""}</li>`).join("")}${needsHuman.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>
+<details class="evidence" id="evidence"><summary><span>All the evidence</span> <span class="muted">${findings.length} cards from the scan, keyboard pass and motion check</span></summary>
+<div class="evidence-body">
 ${notes.top?.length ? `<section aria-labelledby="top-h" style="display:grid;gap:12px"><h2 id="top-h">Fix these first</h2><ol class="top">${notes.top.map((t) => `<li>${esc(t)}</li>`).join("")}</ol></section>` : ""}
 ${contrastFixes()}
 <section aria-labelledby="sum-h" style="display:grid;gap:10px"><h2 id="sum-h">Summary</h2>
@@ -752,12 +845,15 @@ ${contrastFixes()}
   <p id="say-status" class="sr-only" role="status"></p>
 </section>
 ${pageSections}
-<section aria-labelledby="human-h" style="display:grid;gap:10px"><h2 id="human-h">Still needs a person</h2><ul>${needsHuman.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>
+</div></details>
 <section aria-labelledby="legend-h" style="display:grid;gap:10px"><h2 id="legend-h">What the labels mean</h2>
 <dl class="legend">${LABELS.map(([l, , d]) => `<dt><code>${l}</code></dt><dd>${d}</dd>`).join("")}</dl></section>
 ${fallbackCount.size ? `<section aria-labelledby="fallback-h" style="display:grid;gap:10px"><h2 id="fallback-h">Rules with no issue page yet</h2><p>These findings got a generic "Understand it" built from axe's own description and W3C's WCAG text. Rules that keep showing up are the next issue pages to write.</p><ul>${[...fallbackCount].sort((a, b) => b[1] - a[1]).map(([id, n]) => `<li><code>${esc(id)}</code> ×${n}</li>`).join("")}</ul></section>` : ""}
 </main>
 <script>
+// Links into the evidence open it first.
+const openEvidence = () => { const t = location.hash && document.querySelector(location.hash); const d = t && t.closest("details.evidence"); if (d && !d.open) { d.open = true; t.scrollIntoView(); } };
+addEventListener("hashchange", openEvidence); openEvidence();
 const on = { ev: new Set(${JSON.stringify(LABELS.map((l) => l[0]))}), sev: new Set(${JSON.stringify(SEV)}) };
 const sayStatus = document.getElementById("say-status");
 document.querySelectorAll(".say[data-say]").forEach((b) => b.addEventListener("click", () => {

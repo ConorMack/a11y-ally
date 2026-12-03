@@ -19,7 +19,7 @@ In Claude Code, from your app's folder, ask something like:
 
 > Review the checkout flow at http://localhost:3000 for accessibility.
 
-Claude asks who uses the app and which task matters most. Then it scans, checks and writes a report to `app/review-<date>.md`. It also builds an interactive report, `app/report.html`, with a card per finding. Scan output goes in `app/scans/`.
+Claude asks who uses the app and which task matters most. Then it scans, checks and writes a report to `app/review-<date>.md`. It also builds a visual report, `app/report.html`. It starts with a screenshot of your page, a numbered pin on each problem and a short list of what to fix first. The full evidence is folded away below. Scan output goes in `app/scans/`.
 
 ## Fix it
 
