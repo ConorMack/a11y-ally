@@ -39,7 +39,7 @@ if (!opts.inputs.length) { console.log(USAGE); process.exit(1); }
 const files = []; // { path, root }: root is the input it came from, in the order given
 for (const [rootIdx, p] of opts.inputs.entries()) {
   const abs = resolve(p);
-  if (!existsSync(abs)) { console.error(`Not found: ${p}`); process.exit(1); }
+  if (!existsSync(abs)) { console.warn(`Skipped (not found): ${p}`); continue; }
   if (statSync(abs).isDirectory()) for (const f of readdirSync(abs)) { if (f.endsWith(".json")) files.push({ path: join(abs, f), root: rootIdx }); }
   else files.push({ path: abs, root: rootIdx });
 }
@@ -384,7 +384,7 @@ for (const f of notes.findings || []) {
     const abouts = [].concat(f.about);
     const targets = findings.filter((x) => abouts.includes(x.kind) && (siteWide || x.url === url) && (!f.sel || x.sel === f.sel));
     if (targets.length) {
-      for (const t of targets) { t.reviewerNote = { title: f.title, detail: f.detail, was: t.severity, now: f.severity ? sevNorm(f.severity) : null }; if (f.severity) t.severity = sevNorm(f.severity); }
+      for (const t of targets) { t.reviewerNote = { title: f.title, detail: f.detail, was: t.severity, now: f.severity ? sevNorm(f.severity) : null }; if (f.severity) t.severity = sevNorm(f.severity); if (f.label && f.label !== t.label) { t.reviewerNote.wasLabel = t.label; t.label = f.label; } }
       continue;
     }
     noteWarnings.push(`"${f.title}": "about" ${abouts.join(", ")} matched no tool card, so it's shown as its own card.`);
@@ -629,7 +629,8 @@ for (let i = findings.length - 1; i >= 0; i--) { const f = findings[i];
   if ((f.kind === "heading-outline" && !f.outline?.proposed) || (f.kind === "keyboard-path" && f.severity === "low" && !f.reviewerNote)) { summaries.unshift(f); findings.splice(i, 1); } }
 {
   const groups = new Map();
-  for (const f of findings) { if (f.kind === "note" || f.url === "(site-wide)" || f.kpath || f.outline) continue; const k = [f.kind, f.sel || "", f.title, f.keyExtra || ""].join("|"); (groups.get(k) || groups.set(k, []).get(k)).push(f); }
+  for (const f of findings) { if (f.kind === "note" || f.url === "(site-wide)" || f.kpath || f.outline) continue; const vague = !/[.#\[]/.test((f.sel || "").split(/\s+/).pop()); // a bare "img" is many elements: tell them apart by detail
+    const k = [f.kind, f.sel || "", f.title, f.keyExtra || "", vague && typeof f.detail === "string" ? f.detail : ""].join("|"); (groups.get(k) || groups.set(k, []).get(k)).push(f); }
   for (const list of groups.values()) {
     const urls = [...new Set(list.map((f) => f.url))]; if (urls.length < 2) continue;
     const merged = { ...list[0], key: "site|" + list[0].key, url: "(site-wide)", viewports: [...new Set(list.flatMap((f) => f.viewports || []))], onPages: urls };
@@ -658,79 +659,128 @@ const pageSections = pageList.map((p, i) => {
 </section>`;
 }).join("\n");
 
-// ---------- action list (top of the report): one numbered fix per element and issue type ----------
-// Readers act on elements, not on tools: axe, the keyboard pass and the name checks often flag the same
-// control. Group those into one action, keep every label, and link to the evidence cards below.
-// Owner-facing text: drop source markers ("[1]", "(source 6)") and lines meant for agents building fixes.
+// ---------- action list (top of the report) ----------
+// Shaped by Brown, Communicating Design ch. 12, and the IDEALS checklist (pratt-knowledge wiki):
+// state the aim, lead with conclusions, keep each observation apart from its fix, group fixes by
+// who acts, and give what went well its own place. Readers act on elements, not tools, so findings
+// about the same element from different tools become one action that keeps every label.
 const ownerMd = (md = "") => md.split("\n").filter((l) => !/SKILL\.md|agent path/i.test(l)).join("\n").replace(/\s*\[\d+(?:,\s*\d+)*\]/g, "").replace(/\s*\((?:sources?|source) [\d, ]+\)/g, "");
 const firstBlock = (md = "") => mdBlock(ownerMd(md).split(/\n\s*\n/).find((b) => b.trim() && !/^\*\*(Show|Hear) it/.test(b.trim())) || "");
 const firstSentence = (md = "") => inline((ownerMd(md).replace(/\n/g, " ").match(/^.*?[.!?](\s|$)/) || [md])[0].trim().replace(/^[-*]\s*/, ""));
+const clip = (t = "", n = 240) => { t = String(t).replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n).replace(/\s\S*$/, "") + "…" : t; };
 const roleOf = (f) => /^<a\b/i.test(f.before || "") ? "link" : /^<button\b/i.test(f.before || "") || /role="button"/.test(f.before || "") ? "button" : "control";
 const thingOf = (f) => { const t = textOf(f.before || ""); return t ? `"${t.length > 40 ? t.slice(0, 40) + "…" : t}"` : ""; };
 const NAME_KINDS = /^(axe:(link-name|button-name|aria-command-name|input-button-name)|unnamed|vague-name|emoji-name)$/;
 const plainTitle = (f) => {
+  if (f.kind === "note") return f.title;
+  if (f.reviewerNote?.title) return f.reviewerNote.title;   // the reviewer's words lead when they wrote some
   if (NAME_KINDS.test(f.kind)) return `The ${thingOf(f)} ${roleOf(f)} has no name a screen reader can say`.replace(/\s+/g, " ");
   if (f.kind === "axe:color-contrast") return `Text is too faint to read${f.contrast?.sample ? `: "${f.contrast.sample.slice(0, 40)}"` : ""}`;
   if (f.kind === "axe:page-has-heading-one") return "The page has no main heading";
   if (f.kind === "keyboard-path" && f.kpath) { const bad = [...f.kpath.path.filter((s) => s.flags.length).map((s) => s.name === "(no name)" ? [`the ${s.role === "a" ? "link" : s.role || "control"} has no name`, ...s.flags.filter((x) => x !== "no name")].join(", ") : `"${s.name}": ${s.flags.join(", ")}`), ...f.kpath.missed.map((m) => `"${m.name}" (${m.why})`)];
     return `${f.kpath.trap ? "Keyboard focus gets stuck. " : ""}On the keyboard path: ${bad.join("; ") || "see the evidence"}`; }
-  if (f.kind === "alt-quality") return `An image's description is a file name`;
+  if (f.kind === "alt-quality") return /file ?name/i.test(f.detail || "") ? "An image's description is a file name" : /characters/i.test(f.detail || "") ? "A very long image description" : f.title;
   if (f.kind === "axe:image-alt") return "An image has no description";
   return f.title;
 };
-const plainFix = (f, group) => {
-  if (f.contrast) { const cg = contrastGroups.find((g) => g.fg === f.contrast.fg.toLowerCase()); const best = cg?.proposal;
-    return best ? `<p>Darken the text to <strong>${esc(best.color)}</strong> (${best.ratios.map((r) => `${r.ratio}:1 on ${esc(r.bg)}`).join(", ")}). Calculated. It changes your brand colour, so it's your call.</p>` : `<p>Raise the contrast to at least ${esc(f.contrast.need)}:1.</p>`; }
-  const p = ISSUES.get(f.kind) || group.map((g) => ISSUES.get(g.kind)).find(Boolean);
-  return p?.fix ? firstBlock(p.fix) : "";
+// One line to act on; the full code and builder steps open on request (Brown p. 283: fixes must not bury findings).
+const fixParts = (f, group) => {
+  const own = fixFor(f);
+  if (own?.change) return { line: esc(own.change), more: own.steps?.length ? `<ol>${own.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : "" };
+  // Builder motion settings (like Framer's Reduced Motion) don't reach GIF frames, so animated images get their own line.
+  if (group.some((x) => x.kind === "anim-image")) return { line: "Swap each GIF for a still image with a play button, or for a video with visible pause controls.", more: "<ul><li>A video lets people pause, and it's usually far smaller than the GIF.</li><li>If it must stay a GIF, make it stop within 5 seconds and offer a way to replay it.</li></ul>" };
+  const g = group.find((x) => x.contrast) || f;
+  if (g.contrast) { const cg = contrastGroups.find((c) => c.fg === g.contrast.fg.toLowerCase()); const best = cg?.proposal;
+    return { line: best ? `Darken the text to <strong>${esc(best.color)}</strong> (${best.ratios.map((r) => `${r.ratio}:1 on ${esc(r.bg)}`).join(", ")}). Calculated. It changes your brand colour, so it's your call.` : `Raise the contrast to at least ${esc(g.contrast.need)}:1.`, more: cg?.styles.size === 1 ? `<p>Every element here uses the text style <code>${esc([...cg.styles][0])}</code>, so one style edit covers them.</p>` : "" }; }
+  const p = ISSUES.get(f.kind) || group.map((x) => ISSUES.get(x.kind)).find(Boolean);
+  if (p?.fix) { const lines = ownerMd(p.fix).split("\n").filter((l) => /^(- |\d+\. )/.test(l.trim()));
+    const pick = lines.find((l) => (anyScan?.platform?.name || "").toLowerCase() && l.toLowerCase().includes(String(anyScan.platform.name).toLowerCase())) || lines[0] || "";
+    return { line: inline(pick.replace(/^\s*(- |\d+\. )/, "")), more: firstBlock(p.fix) }; }
+  return { line: "", more: "" };
 };
 const evOrder = (l) => LABELS.findIndex((x) => x[0] === l);
 const HUMAN_ONLY = new Set(["needs-human-test", "not-checked"]);
+const CONTENT_KINDS = /^(motion|motion-load|motion-scroll|anim-image|anim-image-short|video|audio|autoplay|axe:video-caption|axe:audio-caption)/;
+const GROUPS = [["quick", "Quick fixes", "Small changes to names, colours, alt text and markup. Most take minutes in your editor."], ["content", "Content decisions", "Choices about what's on the page, like moving images and media. They need your judgment more than a setting."]];
+const groupOf = (a) => a.g.map((f) => f.group).find(Boolean) || (a.g.some((f) => CONTENT_KINDS.test(f.kind)) ? "content" : "quick");
+const pngSize = (file) => { try { const b = readFileSync(file); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; } catch { return null; } };
 const pageShot = (url) => { const p = pages.get(url); if (!p) return null;
   const v = Object.entries(p.views).find(([vp, v]) => vpBase(vp) === "desktop" && !vp.includes("§") && v.scan?.screenshot && v.scan?.pageSize)?.[1];
   const px = v && pngSize(v.scan.screenshot);
   return v ? { file: v.scan.screenshot, size: px ? { w: v.scan.pageSize.w, h: px.h * v.scan.pageSize.w / px.w } : v.scan.pageSize } : null; };
 // One element, however a tool wrote its selector: "button.framer-x" (keyboard pass) and ".framer-x" (axe).
 const lastSel = (f) => (f.sel || "").split(/\s+/).pop().replace(/^[a-z][\w-]*(?=[.#])/i, "");
-// The full-page screenshot can be taller than the document (fixed or overflowing content), so pins
-// scale to the image itself: PNG width and height sit at bytes 16-23.
-const pngSize = (file) => { try { const b = readFileSync(file); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; } catch { return null; } };
-const actionPages = [...new Set(findings.map((f) => f.url))].filter((u) => u !== "(site-wide)");
-let actionN = 0;
+const isReadableCloseup = (f) => f.kind === "contrast-undecided" && /^Judged from a screenshot: readable/i.test(f.detail || "");
 const checkByHand = [];
-const actionView = actionPages.map((url) => {
-  const groups = new Map();
-  for (const f of findings.filter((x) => x.url === url && x.kind !== "note")) {
-    if (HUMAN_ONLY.has(f.label)) { checkByHand.push(f); continue; }
-    const k = (f.sel ? lastSel(f) : f.kind) + "|" + (ISSUES.get(f.kind)?.file || f.kind);
-    (groups.get(k) || groups.set(k, []).get(k)).push(f);
-  }
-  const acts = [...groups.values()].map((g) => {
-    g.sort((a, b) => evOrder(a.label) - evOrder(b.label));
-    const lead = g.find((f) => f.kind.startsWith("axe:")) || g[0];
-    const box = g.map((f) => f.boxes?.desktop).find(Boolean)
-      || findings.find((x) => x.url === url && lead.sel && lastSel(x) === lastSel(lead) && x.boxes?.desktop)?.boxes.desktop;
-    return { g, lead, box, sev: g.map((f) => f.severity).sort((a, b) => sevOrder(a) - sevOrder(b))[0], labels: [...new Set(g.map((f) => f.label))].sort((a, b) => evOrder(a) - evOrder(b)) };
-  }).sort((a, b) => sevOrder(a.sev) - sevOrder(b.sev) || evOrder(a.labels[0]) - evOrder(b.labels[0]));
-  for (const a of acts) a.n = ++actionN;
-  const shot = pageShot(url), src = shot && img64(shot.file);
-  const pins = src ? acts.filter((a) => a.box).map((a) => `<a class="pin sev-${a.sev}" href="#a${a.n}" style="left:${pct(a.box.x, shot.size.w)};top:${pct(a.box.y, shot.size.h)}" aria-label="Fix ${a.n}: ${esc(plainTitle(a.lead))}">${a.n}</a>`).join("") : "";
-  const who = (a) => { const p = a.g.map((f) => ISSUES.get(f.kind)).find(Boolean); return p?.who ? `<p><span class="k">Who it affects</span> ${firstSentence(p.who)}</p>` : ""; };
-  const hid = "act-" + actionPages.indexOf(url);
-  if (!acts.length) return `<section class="actions" aria-labelledby="${hid}"><h2 id="${hid}">Nothing the tools could confirm${actionPages.length > 1 ? ` on <code>${esc(pathOf(url))}</code>` : ""}</h2>
-  <p>The scan, keyboard pass and motion check found no problem they could confirm. That doesn't make the page accessible. Most problems need a person, so start with the hand checks below.</p></section>`;
-  return `<section class="actions" aria-labelledby="${hid}">
-  <h2 id="${hid}">${acts.length} thing${acts.length === 1 ? "" : "s"} to fix${actionPages.length > 1 ? ` on <code>${esc(pathOf(url))}</code>` : ""}</h2>
-  ${src ? `<figure class="pinmap"><div class="pinscroll"><div class="pinwrap"><img src="${src}" alt="The page as the scan saw it, with a numbered pin on each problem. The numbers match the list below.">${pins}</div></div><figcaption class="muted">Numbers match the fixes below. Problems with no single spot on the page have no pin.</figcaption></figure>` : ""}
-  <ol class="act-list">${acts.map((a) => `<li class="act" id="a${a.n}"><span class="num sev-${a.sev}" aria-hidden="true">${a.n}</span><div class="act-body">
+const groupsByKey = new Map();
+for (const f of findings) {
+  if (isReadableCloseup(f)) continue;                       // judged readable: evidence only, not a fix
+  if (HUMAN_ONLY.has(f.label)) { checkByHand.push(f); continue; }
+  // Group only on a selector that names one element (a class or id). A bare "img" or a note with no
+  // selector would merge unrelated problems on the same page.
+  const ls = lastSel(f), one = /[.#\[]/.test(ls);
+  const k = f.reviewerNote?.title ? `${f.url}|note|${f.reviewerNote.title}`   // one reviewer note over several tool cards = one fix
+    : f.url + "|" + (one ? ls : `${f.sel || ""}|${f.title}`) + "|" + (ISSUES.get(f.kind)?.file || f.kind);
+  (groupsByKey.get(k) || groupsByKey.set(k, []).get(k)).push(f);
+}
+const acts = [...groupsByKey.values()].map((g) => {
+  g.sort((a, b) => evOrder(a.label) - evOrder(b.label));
+  const lead = g.find((f) => f.kind === "note") || g.find((f) => f.reviewerNote?.title) || g.find((f) => f.kind.startsWith("axe:")) || g[0];
+  const box = g.map((f) => f.boxes?.desktop).find(Boolean) || findings.find((x) => x.url === lead.url && lead.sel && lastSel(x) === lastSel(lead) && x.boxes?.desktop)?.boxes.desktop;
+  const sev = g.map((f) => f.severity).sort((a, b) => sevOrder(a) - sevOrder(b))[0];
+  const toolSev = g.map((f) => f.reviewerNote?.now && f.reviewerNote.was !== f.reviewerNote.now ? f.reviewerNote.was : null).find(Boolean);
+  return { g, lead, box, sev, toolSev, url: lead.url, labels: [...new Set(g.map((f) => f.label))].sort((a, b) => evOrder(a) - evOrder(b)) };
+}).sort((a, b) => sevOrder(a.sev) - sevOrder(b.sev) || evOrder(a.labels[0]) - evOrder(b.labels[0]));
+for (const a of acts) a.group = groupOf(a);
+let actionN = 0;
+for (const [key] of GROUPS) for (const a of acts.filter((x) => x.group === key)) a.n = ++actionN;
+const multiPage = new Set(acts.map((a) => a.url)).size > 1 || pages.size > 1;
+const whereOf = (a) => a.url === "(site-wide)" ? "every page" : pathOf(a.url);
+const actCard = (a) => { const fx = fixParts(a.lead, a.g); const p = a.g.map((f) => ISSUES.get(f.kind)).find(Boolean);
+  const saw = a.lead.reviewerNote?.detail || a.lead.detail || a.g.find((f) => f.detail)?.detail || "";
+  return `<li class="act" id="a${a.n}"><span class="num sev-${a.sev}" aria-hidden="true">${a.n}</span><div class="act-body">
     <h3>${esc(plainTitle(a.lead))}</h3>
-    ${who(a)}
-    <div class="howfix"><span class="k">How to fix</span> ${plainFix(a.lead, a.g) || "<p>See the evidence.</p>"}</div>
-    <ul class="tags" aria-label="How it was found">${a.labels.map((l) => `<li class="tag ev-${LABELS.find((x) => x[0] === l)?.[1] || "not"}">${esc(l)}</li>`).join("")}<li class="tag sev-${a.sev}">${esc(a.sev === "unknown" ? "severity unknown" : a.sev)}</li>${a.lead.criterion && /^\d/.test(a.lead.criterion) ? `<li class="tag plain">WCAG ${esc(a.lead.criterion)}</li>` : ""}</ul>
-    <p class="muted">Evidence: ${a.g.map((f) => f._id ? `<a href="#${f._id}">${esc(f.title.length > 50 ? f.title.slice(0, 50) + "…" : f.title)}</a>` : esc(f.title)).join(" · ")}</p>
-  </div></li>`).join("")}</ol>
+    ${multiPage ? `<p class="muted where">${esc(whereOf(a))}</p>` : ""}
+    <dl class="shape">
+      ${saw ? `<dt>What I saw</dt><dd>${esc(clip(saw))}</dd>` : ""}
+      ${p?.who ? `<dt>Who it affects</dt><dd>${firstSentence(p.who)}</dd>` : ""}
+      <dt>Fix</dt><dd>${fx.line || "See the evidence."}${fx.more ? `<details class="steps"><summary>Steps</summary>${fx.more}</details>` : ""}</dd>
+    </dl>
+    <ul class="tags" aria-label="How it was found">${a.labels.map((l) => `<li class="tag ev-${LABELS.find((x) => x[0] === l)?.[1] || "not"}">${esc(l)}</li>`).join("")}<li class="tag sev-${a.sev}">${esc(a.sev === "unknown" ? "severity unknown" : a.sev)}${a.toolSev ? ` <span class="muted">(tool said ${esc(a.toolSev)})</span>` : ""}</li>${a.lead.criterion && /^\d/.test(a.lead.criterion) ? `<li class="tag plain">WCAG ${esc(a.lead.criterion)}</li>` : ""}</ul>
+    <p class="muted">Evidence: ${(() => { const seen = {}; return a.g.map((f) => { let t = (multiPage ? pathOf(f.url) + " " : "") + (f.viewports || []).join(" + ") || "details"; seen[t] = (seen[t] || 0) + 1; if (seen[t] > 1) t += ` (${seen[t]})`; return f._id ? `<a href="#${f._id}">${esc(t)}</a>` : esc(t); }).join(" · "); })()}</p>
+  </div></li>`; };
+let pinOpen = false;
+const pinMaps = [...pages.keys()].filter((u) => u !== "(site-wide)").map((url) => { const shot = pageShot(url), src = shot && img64(shot.file); if (!src) return "";
+  const mine = acts.filter((a) => a.url === url && a.box);
+  if (multiPage && !mine.length) return "";
+  const open = multiPage && !pinOpen ? (pinOpen = true) : false;
+  const pins = mine.map((a) => `<a class="pin sev-${a.sev}" href="#a${a.n}" style="left:${pct(a.box.x, shot.size.w)};top:${pct(a.box.y, shot.size.h)}" aria-label="Fix ${a.n}: ${esc(plainTitle(a.lead))}">${a.n}</a>`).join("");
+  const fig = `<figure class="pinmap"><div class="pinscroll"><div class="pinwrap"><img src="${src}" alt="${esc(pathOf(url))} as the scan saw it, with numbered pins on the problems. The numbers match the fixes.">${pins}</div></div></figure>`;
+  return multiPage ? `<details class="pinpage"${open ? " open" : ""}><summary><code>${esc(pathOf(url))}</code> <span class="muted">${mine.length} pinned</span></summary>${fig}</details>` : fig; }).join("");
+const actionView = !acts.length
+  ? `<section class="actions" aria-labelledby="act-h"><h2 id="act-h">Nothing the tools could confirm</h2><p>The scan, keyboard pass and motion check found no problem they could confirm. That doesn't make the site accessible. Most problems need a person, so start with the hand checks below.</p></section>`
+  : `<section class="actions" aria-labelledby="act-h"><h2 id="act-h">${acts.length} thing${acts.length === 1 ? "" : "s"} to fix</h2>
+  ${pinMaps ? `<div class="pins"><p class="muted">Where they are. Numbers match the fixes. Problems with no single spot have no pin.</p>${pinMaps}</div>` : ""}
+  ${GROUPS.map(([key, name, blurb]) => { const list = acts.filter((a) => a.group === key); return list.length ? `<section class="act-group" aria-labelledby="g-${key}"><h3 id="g-${key}" class="group-h">${esc(name)} <span class="muted">${list.length}</span></h3><p class="muted">${esc(blurb)}</p><ol class="act-list">${list.map(actCard).join("")}</ol></section>` : ""; }).join("")}
 </section>`;
-}).join("\n");
+// What went well (IDEALS: balance the positive and the negative). Facts the tools can stand behind, plus the reviewer's.
+const wentWell = (() => { const out = [...(notes.wentWell || [])].map((t) => ({ t, label: "reviewer" }));
+  const ex = [...pages.values()].flatMap((p) => Object.entries(p.views).filter(([vp]) => !vp.includes("§")).map(([, v]) => v.explore?.keyboard).filter(Boolean));
+  if (ex.length && ex.every((k) => !k.trap)) out.push({ t: `No keyboard traps on any page checked (${ex.length} runs).`, label: "tool-simulated" });
+  if (ex.length && ex.every((k) => !(k.noVisibleFocus || []).length)) out.push({ t: "Every Tab stop showed a visible focus indicator.", label: "tool-simulated" });
+  if (ex.length && ex.every((k) => !(k.notReached || []).length)) out.push({ t: "Tab reached every control the pass found.", label: "tool-simulated" });
+  const sc = [...pages.values()].flatMap((p) => Object.values(p.views).map((v) => v.scan).filter((s) => s && !s.error));
+  if (sc.length && sc.every((s) => s.language?.declared && !s.language?.mismatch)) out.push({ t: "Page language is set and matches the text on every page.", label: "tool-verified" });
+  return out; })();
+const wentWellView = wentWell.length ? `<section aria-labelledby="well-h" class="well"><h2 id="well-h">What went well</h2><ul>${wentWell.map((w) => `<li>${esc(w.t)} <span class="tag ${w.label === "reviewer" ? "plain" : "ev-" + (LABELS.find((x) => x[0] === w.label)?.[1] || "not")}">${esc(w.label)}</span></li>`).join("")}</ul></section>` : "";
+// Critique walkthrough (Week 4-5 decks: audit vs critique): one person doing the task, step by step.
+const wt = notes.walkthrough;
+const walkView = wt?.steps?.length ? `<section aria-labelledby="walk-h" class="walk"><h2 id="walk-h">${esc(wt.title || "Walking the task")}</h2>
+  ${wt.who || wt.task ? `<p>${wt.who ? `<strong>${esc(wt.who)}</strong>` : ""}${wt.who && wt.task ? " · " : ""}${esc(wt.task || "")}</p>` : ""}
+  <ol class="walk-steps">${wt.steps.map((s) => { const r = s.result === "stuck" ? ["stuck", "Stuck"] : s.result === "ok" ? ["ok", "Works"] : ["unsure", "Not sure"];
+    return `<li class="ws ws-${r[0]}"><span class="ws-r">${r[1]}</span> ${esc(s.text)}${s.label ? ` <span class="tag ev-${LABELS.find((x) => x[0] === s.label)?.[1] || "not"}">${esc(s.label)}</span>` : ""}${/^\d+$/.test(String(s.fix ?? "")) ? ` <a href="#a${esc(s.fix)}">See fix ${esc(s.fix)}</a>` : ""}${s.detail || (s.fix && !/^\d+$/.test(String(s.fix))) ? `<br><span class="muted">${esc(s.detail || s.fix)}</span>` : ""}</li>`; }).join("")}</ol>
+  ${wt.note ? `<p class="muted">${esc(wt.note)}</p>` : ""}</section>` : "";
+const startHere = notes.top?.length ? `<section aria-labelledby="top-h" class="start"><h2 id="top-h">Start here</h2><ol class="top">${notes.top.map((t) => `<li>${esc(t)}</li>`).join("")}</ol></section>` : "";
 
 const needsHuman = notes.needsHuman || [
   "A screen reader pass (VoiceOver, NVDA or TalkBack) through the main tasks.",
@@ -814,7 +864,16 @@ details summary{cursor:pointer;color:var(--accent);font-weight:600;min-height:44
 .num{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 .95rem/1 var(--body)}
 .act-body{display:grid;gap:8px}.act-body h3{font-size:1.1rem}
 .k{font:600 .72rem/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:6px}
-.howfix{display:grid;gap:4px}.howfix ul{margin:0;padding-left:1.2rem}
+dl.shape{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;margin:0}dl.shape dt{font:600 .72rem/1.9 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}dl.shape dd{margin:0}
+@media (max-width:560px){dl.shape{grid-template-columns:minmax(0,1fr)}dl.shape dd{margin-bottom:6px}}
+details.steps{margin-top:6px}details.steps summary{cursor:pointer;color:var(--accent);font-size:.9rem}details.steps ul,details.steps ol{margin:6px 0 0;padding-left:1.2rem}
+.where{margin-top:-4px}.aim{font-size:1.05rem}
+.start{display:grid;gap:12px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:18px}
+.act-group{display:grid;gap:10px}.group-h{font-size:1.15rem}
+.pins{display:grid;gap:8px}details.pinpage summary{cursor:pointer;min-height:36px}
+.well ul,.walk-steps{margin:0;padding-left:1.2rem;display:grid;gap:8px}.well,.walk{display:grid;gap:10px}
+.ws-r{font:700 .75rem/1 var(--mono);text-transform:uppercase;letter-spacing:.05em;padding:3px 7px;border-radius:4px;margin-right:6px;color:#fff}
+.ws-ok .ws-r{background:#0b6e4f}.ws-stuck .ws-r{background:#b3261e}.ws-unsure .ws-r{background:#5b5f6b}
 .hand{display:grid;gap:10px}.hand ul{margin:0;padding-left:1.2rem;display:grid;gap:6px}
 details.evidence{border-top:1px solid var(--line);padding-top:20px}
 details.evidence>summary{cursor:pointer;font-weight:650;font-size:1.15rem;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;min-height:44px}
@@ -827,15 +886,18 @@ dl.legend{display:grid;grid-template-columns:max-content 1fr;gap:8px 14px;margin
   <p class="eyebrow">Accessibility review</p>
   <h1>${esc(title)}</h1>
   <p class="muted">${esc(new Date().toISOString().slice(0, 10))} · ${checkedPages} page(s) · ${esc(viewports.join(" and "))}${anyScan ? ` · axe-core ${esc(anyScan.axeVersion)}` : ""} · headless Chromium</p>
-  <p>Start with the numbered fixes. Each one says how it was found. The tools can't show that a site is accessible, so the hand checks below matter too.</p>
+  ${notes.aim ? `<p class="aim"><span class="k">Aim</span> ${esc(notes.aim)}</p>` : ""}
+  <p>Each fix says how it was found. The tools can't show that a site is accessible, so the hand checks matter too.</p>
 </header>
+${startHere}
+${walkView}
 ${actionView}
+${wentWellView}
 <section aria-labelledby="hand-h" class="hand"><h2 id="hand-h">Check these by hand</h2>
 <p class="muted">The tools couldn't decide these. A person needs to look.</p>
 <ul>${checkByHand.map((f) => `<li>${esc(f.title)}${f._id ? ` <a href="#${f._id}" class="muted">evidence</a>` : ""}</li>`).join("")}${needsHuman.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>
 <details class="evidence" id="evidence"><summary><span>All the evidence</span> <span class="muted">${findings.length} cards from the scan, keyboard pass and motion check</span></summary>
 <div class="evidence-body">
-${notes.top?.length ? `<section aria-labelledby="top-h" style="display:grid;gap:12px"><h2 id="top-h">Fix these first</h2><ol class="top">${notes.top.map((t) => `<li>${esc(t)}</li>`).join("")}</ol></section>` : ""}
 ${contrastFixes()}
 <section aria-labelledby="sum-h" style="display:grid;gap:10px"><h2 id="sum-h">Summary</h2>
 <ul class="summary">${SEV.map((s) => `<li><strong>${count((f) => f.severity === s)}</strong> ${s === "unknown" ? "severity unknown" : s}</li>`).join("")}</ul>
