@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Forms fixture</title>
+<style>body { font: 16px system-ui; padding: 24px; } form { display: grid; gap: 12px; justify-items: start; } input, select { padding: 6px; }</style>
+</head>
+<body>
+<main>
+<!--
+  Expected results for A11Y-04, written before the code:
+  f1  <input type=text> with nothing                  -> axe label (tool-verified)
+  f2  <input type=email placeholder="Email">          -> placeholder only (inferred); axe passes it
+  f3  <input aria-label="Phone">                      -> aria-label only, no visible label (inferred, low)
+  f4  <label for=f4>Full name</label> + input         -> nothing flagged
+  f5  <select> with no label                          -> axe select-name (tool-verified)
+  f6  <label>Country <select></label>                 -> nothing flagged
+  hidden and submit inputs                             -> ignored
+  The form is never submitted.
+-->
+<form action="#" onsubmit="event.preventDefault()">
+  <input id="f1" type="text">
+  <input id="f2" type="email" name="email" placeholder="Email">
+  <input id="f3" type="tel" aria-label="Phone">
+  <label for="f4">Full name</label>
+  <input id="f4" type="text">
+  <select id="f5"><option>Pick one</option><option>Two</option></select>
+  <label>Country <select id="f6"><option>USA</option><option>Canada</option></select></label>
+  <input type="hidden" name="token" value="x">
+  <button type="submit">Send</button>
+</form>
+</main>
+</body>
+</html>

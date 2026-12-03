@@ -1,0 +1,52 @@
+<!--
+  Expected results for C1, written before the test page markup:
+  #__framer-editorbar-button: no focus ring, but builder UI -> skipped from findings.
+  #wrapped: input has outline:none; its close wrapper draws a :focus-within::after
+            border that grows from 1px to 3px -> no visible-focus finding.
+  #bare: input has outline:none and no other visible focus change
+         -> "no visible focus" (tool-simulated).
+  #section-only: input has outline:none; only its large section changes background
+                 on :focus-within -> "no visible focus" (tool-simulated).
+  The wrapped input and editor button should not appear in noVisibleFocus.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Focus on a wrapper fixture</title>
+  <style>
+    body { font: 16px/1.5 system-ui; margin: 24px; color: #222; background: #fff; }
+    main { display: grid; gap: 20px; justify-items: start; }
+    label { display: block; margin-bottom: 4px; }
+    input { box-sizing: border-box; width: 230px; height: 36px; padding: 6px; border: 1px solid #777; font: inherit; }
+    input:focus { outline: none; }
+    #__framer-editorbar-button:focus { outline: none; }
+    .input-wrapper { position: relative; display: inline-block; padding: 3px; }
+    .input-wrapper::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      border: 1px solid #777;
+    }
+    .input-wrapper:focus-within::after { border: 3px solid #164bc5; }
+    .large-section { width: 600px; height: 220px; padding: 20px; background: #fff; }
+    .large-section:focus-within { background: #e4f0ff; }
+  </style>
+</head>
+<body>
+  <button type="button" id="__framer-editorbar-button">Edit Content</button>
+  <main>
+    <h1>Focus on a wrapper</h1>
+    <div>
+      <label for="wrapped">Wrapped input</label>
+      <div class="input-wrapper"><input id="wrapped" type="text"></div>
+    </div>
+    <div>
+      <label for="bare">Bare input</label>
+      <input id="bare" type="text">
+    </div>
+    <section class="large-section">
+      <label for="section-only">Section background only</label>
+      <input id="section-only" type="text">
+    </section>
+  </main>
+</body>
+</html>

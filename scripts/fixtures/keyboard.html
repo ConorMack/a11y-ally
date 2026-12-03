@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Keyboard fixture</title>
+<style>
+  body { font: 16px/1.5 system-ui; padding: 24px; display: grid; gap: 14px; justify-items: start; }
+  a, button { padding: 6px 12px; }
+  .card { border: 1px solid #333; padding: 8px 12px; cursor: pointer; }
+  #nofocus:focus { outline: none; }
+  .trap { border: 2px dashed #999; padding: 10px; display: flex; gap: 8px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Keyboard fixture</h1>
+<!--
+  Expected results for A11Y-06, written before the code:
+  Tab order: Home (link) · Search (button) · No focus ring (button) · Trap A · Trap B · (then loops between Trap A and Trap B)
+  fake clickable: div.card "Book now" (pointer cursor, click handler, not a control) -> flagged; also a pointer-only candidate for auto-open
+  not reached: button#skipped "Hidden from Tab" (tabindex=-1) -> flagged
+  no visible focus: button#nofocus -> flagged
+  trap: Tab cycles between Trap A and Trap B and never leaves -> flagged
+  Every stop, the fake clickable and the unreached button get a position; one screenshot is saved for the walk.
+  "After the trap" (button) is never reached because the trap comes first.
+-->
+<a href="#top">Home</a>
+<button type="button">Search</button>
+<div class="card" onclick="this.textContent='Booked'">Book now</div>
+<button type="button" id="skipped" tabindex="-1">Hidden from Tab</button>
+<button type="button" id="nofocus">No focus ring</button>
+<div class="trap" id="trap">
+  <button type="button" id="ta">Trap A</button>
+  <button type="button" id="tb">Trap B</button>
+</div>
+<button type="button">After the trap</button>
+</main>
+<script>
+  // Keep focus inside the trap: Tab from B goes to A, Shift+Tab from A goes to B.
+  document.getElementById("tb").addEventListener("keydown", (e) => { if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); document.getElementById("ta").focus(); } });
+  document.getElementById("ta").addEventListener("keydown", (e) => { if (e.key === "Tab" && e.shiftKey) { e.preventDefault(); document.getElementById("tb").focus(); } });
+</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Toggle fixture</title>
+<style>
+  body { font: 16px system-ui; padding: 24px; display: grid; gap: 12px; justify-items: start; }
+  .on { background: #222; color: #fff; }
+  html.dark body { background: #111; color: #eee; }
+  [role=button], button { padding: 8px 14px; border: 1px solid #333; cursor: pointer; }
+</style>
+</head>
+<body>
+<!--
+  Expected results for explore.mjs press-and-compare (A11Y-08), written before the code:
+  t1  "Dark mode"      div role=button, flips html.dark, no state       -> pressed, hidden state  -> flagged (tool-simulated)
+  t2  "Bold"           <button aria-pressed>, flips the attribute        -> exposes state          -> not flagged
+  t3  "Mute"/"Unmute"  <button>, name swaps                              -> name swap (APG allows) -> not flagged
+  t4  "Favorite"       <button>, flips its own class, no state          -> pressed, hidden state  -> flagged (the name check alone misses it)
+  t5  "Read more"      <button> that changes nothing                     -> no visible change      -> not flagged
+  del "Delete account" <button>                                          -> never pressed (name rule); window.deleted stays false
+  sub "Save"           submit button in a form                           -> never pressed (form rule)
+  nav "Menu"           <button aria-expanded>                            -> left to --auto-open, not pressed here
+  lnk "Home"           <a href>                                          -> never pressed (link)
+-->
+<div id="t1" role="button" tabindex="0" aria-label="Dark mode">◐</div>
+<button id="t2" type="button" aria-pressed="false">Bold</button>
+<button id="t3" type="button">Mute</button>
+<button id="t4" type="button">Favorite</button>
+<button id="t5" type="button">Read more</button>
+<button id="del" type="button">Delete account</button>
+<form onsubmit="event.preventDefault(); window.submitted = true"><button id="sub" type="submit">Save</button></form>
+<button id="nav" type="button" aria-expanded="false">Menu</button>
+<a id="lnk" href="#top">Home</a>
+<script>
+  window.deleted = false; window.submitted = false;
+  const t1 = document.getElementById("t1");
+  const flip1 = () => document.documentElement.classList.toggle("dark");
+  t1.addEventListener("click", flip1);
+  t1.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip1(); } });
+  const t2 = document.getElementById("t2");
+  t2.addEventListener("click", () => t2.setAttribute("aria-pressed", t2.getAttribute("aria-pressed") === "true" ? "false" : "true"));
+  const t3 = document.getElementById("t3");
+  t3.addEventListener("click", () => { t3.textContent = t3.textContent === "Mute" ? "Unmute" : "Mute"; });
+  const t4 = document.getElementById("t4");
+  t4.addEventListener("click", () => t4.classList.toggle("on"));
+  document.getElementById("del").addEventListener("click", () => { window.deleted = true; });
+  const nav = document.getElementById("nav");
+  nav.addEventListener("click", () => nav.setAttribute("aria-expanded", nav.getAttribute("aria-expanded") === "true" ? "false" : "true"));
+</script>
+</body>
+</html>

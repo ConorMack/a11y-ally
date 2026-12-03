@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Focus fixture</title>
+<style>
+  body { font: 16px/1.5 system-ui; margin: 0; background: #ffffff; }
+  header { position: fixed; bottom: 0; left: 0; right: 0; height: 120px; background: #222222; color: #ffffff; display: flex; align-items: center; padding: 0 24px; z-index: 10; }
+  main { padding: 24px; display: grid; gap: 16px; justify-items: start; }
+  a, button { padding: 6px 12px; font: inherit; }
+  #none:focus { outline: none; }
+  #faint:focus { outline: 2px solid #eeeeee; outline-offset: 2px; }
+  #good:focus { outline: 3px solid #1f4fd1; outline-offset: 2px; }
+  .spacer { height: 1400px; }
+  #under { position: relative; }
+</style>
+</head>
+<body>
+<!--
+  Expected results for A11Y-07, written before the code:
+  #none   outline:none, nothing else changes          -> no visible focus (tool-simulated)
+  #faint  2px #eeeeee outline on #ffffff (~1.2:1)      -> faint focus ring, under 3:1 (tool-simulated)
+  #good   3px #1f4fd1 outline (~6.7:1)                 -> nothing flagged
+  #under  a link already in view near the bottom of the window (so the browser doesn't scroll), behind the 120px fixed bottom banner (like a cookie notice) -> focus entirely hidden (tool-simulated)
+          (Fixed after the first run: a link far below the fold is scrolled to the middle by Chrome, so it was never covered.)
+  default "Browser default" button: outline style auto -> not judged (user-agent ring, exempt under 1.4.11)
+  Close-ups (at rest / focused) saved for flagged stops.
+-->
+<header><span>Cookie banner (fixed to the bottom)</span></header>
+<main>
+  <h1>Focus fixture</h1>
+  <button type="button" id="none">No ring</button>
+  <button type="button" id="faint">Faint ring</button>
+  <button type="button" id="good">Clear ring</button>
+  <button type="button" id="ua">Browser default</button>
+  <div style="height:420px"></div>
+  <a href="#top" id="under">Link at the bottom</a>
+  <div class="spacer"></div>
+</main>
+</body>
+</html>

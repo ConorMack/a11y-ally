@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Alt text fixture</title>
+<style>body { font: 16px system-ui; padding: 24px; display: grid; gap: 16px; justify-items: start; } img { width: 160px; height: 90px; display: block; } figure { margin: 0; }</style>
+</head>
+<body>
+<main>
+<!--
+  Expected results for A11Y-02, written before the code:
+  i1  no alt attribute                          -> axe image-alt (tool-verified)
+  i2  alt="IMG_4021.jpg"                        -> alt quality: looks like a file name (inferred)
+  i3  alt="Image of a mountain at sunset"       -> alt quality: starts with "image of" (inferred)
+  i4  alt equals its figcaption                 -> alt quality: repeats nearby text (inferred)
+  i5  alt over 150 characters                   -> alt quality: very long (inferred)
+  i6+i7 the same alt "Team photo" on two different images -> alt quality: same alt, different images (inferred), one finding
+  i8  alt="" decorative divider                 -> not flagged; listed as decorative (hidden from screen readers)
+  i9  alt="Bar chart: sign-ups doubled from March to June" -> not flagged
+  s1  <svg role="img"> with no name             -> axe svg-img-alt (tool-verified)
+  Every <img> gets a crop saved (cap 20).
+-->
+<img id="i1" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect width='160' height='90' fill='%234a7'/%3E%3C/svg%3E">
+<img id="i2" alt="IMG_4021.jpg" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect width='160' height='90' fill='%23a74'/%3E%3C/svg%3E">
+<img id="i3" alt="Image of a mountain at sunset" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect width='160' height='90' fill='%23e83'/%3E%3Cpath d='M0 90 L60 30 L100 70 L130 40 L160 90Z' fill='%23333'/%3E%3C/svg%3E">
+<figure><img id="i4" alt="Our studio in Brooklyn" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect width='160' height='90' fill='%23779'/%3E%3C/svg%3E"><figcaption>Our studio in Brooklyn</figcaption></figure>
+<img id="i5" alt="A very detailed description of everything in this photograph, including the people on the left, the table in the middle, the window behind them, the weather outside, and the time of day it was taken." src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect width='160' height='90' fill='%23597'/%3E%3C/svg%3E">
+<img id="i6" alt="Team photo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect width='160' height='90' fill='%23955'/%3E%3C/svg%3E">
+<img id="i7" alt="Team photo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect width='160' height='90' fill='%23559'/%3E%3C/svg%3E">
+<img id="i8" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='8'%3E%3Crect width='160' height='8' fill='%23ccc'/%3E%3C/svg%3E" style="height:8px">
+<img id="i9" alt="Bar chart: sign-ups doubled from March to June" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect x='20' y='50' width='40' height='40' fill='%23357'/%3E%3Crect x='90' y='10' width='40' height='80' fill='%23357'/%3E%3C/svg%3E">
+<svg id="s1" role="img" width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#c33"/></svg>
+</main>
+</body>
+</html>

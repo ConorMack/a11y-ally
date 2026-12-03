@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Media fixture</title>
+<style>body { font: 16px/1.5 system-ui; padding: 24px; display: grid; gap: 16px; justify-items: start; } video { width: 320px; }</style>
+</head>
+<body>
+<main>
+<h1>Media fixture</h1>
+<!--
+  Expected results for A11Y-11, written before the code (clips made with ffmpeg; see media/):
+  v1  sound.webm, no track                  -> has sound, no captions track (tool-verified) -> needs captions (1.2.2)
+  v2  silent.webm, no track                 -> silent: captions don't apply; flagged only as "silent video: does it need a text description?" (1.2.1, needs-human-test)
+  v3  sound.webm + empty.vtt                -> track present but 0 cues (tool-verified) -> flagged as empty track
+  v4  sound.webm + captions.vtt             -> working track, 2 cues, first cue "[Tone] A steady beep plays." -> not flagged
+  v5  silent.webm, autoplay muted loop      -> loops forever with no pause control -> 2.2.2 link (moves for more than 5 s)
+  Frames (3 per video, first 3 videos) saved for the reviewer to look for burned-in captions.
+-->
+<video id="v1" src="media/sound.webm" controls></video>
+<video id="v2" src="media/silent.webm" controls></video>
+<video id="v3" src="media/sound.webm" controls><track kind="captions" src="media/empty.vtt" srclang="en" label="English"></video>
+<video id="v4" src="media/sound.webm" controls><track kind="captions" src="media/captions.vtt" srclang="en" label="English"></video>
+<video id="v5" src="media/silent.webm" autoplay muted loop playsinline></video>
+</main>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Audio fixture</title>
+<style>body { font: 16px/1.5 system-ui; padding: 24px; display: grid; gap: 16px; justify-items: start; } section { border: 1px solid #999; padding: 12px; }</style>
+</head>
+<body>
+<main>
+<h1>Audio fixture</h1>
+<!--
+  Expected results for A11Y-12 and A11Y-13, written before the code (clips made with ffmpeg; see media/):
+  au1  <audio autoplay loop> tone.ogg, not muted, no controls      -> autoplay with sound, loops (over 3 s), no way to stop it -> 1.4.2 (if the browser blocks it: "would play where allowed")
+  au2  <audio autoplay muted> tone.ogg                             -> not flagged for 1.4.2 (muted)
+  au3  <audio controls> episode.mp3, "Read the transcript" link     -> transcript found nearby (not flagged)
+  au4  <audio controls> tone.ogg, no transcript near it            -> needs a transcript check (1.2.1, needs-human-test)
+  lk1  a link to episode.mp3, no transcript near it               -> needs a transcript check
+  if1  Spotify embed iframe (won't load offline)                   -> embedded audio player, transcript check
+-->
+<section id="s1"><h2>Background music</h2><audio id="au1" src="media/tone.ogg" autoplay loop></audio></section>
+<section id="s2"><h2>Muted ambience</h2><audio id="au2" src="media/tone.ogg" autoplay muted loop></audio></section>
+<section id="s3"><h2>Episode 1</h2><audio id="au3" src="media/episode.mp3" controls></audio><p><a href="#t1">Read the transcript</a></p></section>
+<section id="s4"><h2>Episode 2</h2><audio id="au4" src="media/tone.ogg" controls></audio><p>Recorded live in Brooklyn.</p></section>
+<section id="s5"><h2>Episode 3</h2><p><a id="lk1" href="media/episode.mp3">Download episode 3 (MP3)</a></p></section>
+<section id="s6"><h2>Our podcast</h2><iframe id="if1" title="Podcast player" src="https://open.spotify.com/embed/show/0000000000000000000000" width="300" height="80"></iframe></section>
+</main>
+</body>
+</html>

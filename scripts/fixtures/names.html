@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Names fixture</title>
+<style>body { font: 16px system-ui; padding: 24px; display: grid; gap: 12px; justify-items: start; } button, a { padding: 6px 10px; }</style>
+</head>
+<body>
+<!--
+  Expected results for A11Y-03 (unnamed, vague and mismatched names), written before the code:
+  b1   <button> with only an svg icon, no name             -> axe button-name (tool-verified); explore unnamed stop
+  a1   <a href> with nothing inside                        -> axe link-name (tool-verified)
+  a2   <a href> with only an svg, no title or label        -> axe link-name (tool-verified)
+  a3   "click here"                                        -> vague name (inferred)
+  a4-6 three "Read more" links to different pages          -> vague name AND same name, different destinations (inferred)
+  b2   shows "Search", aria-label "Find"                   -> axe label-content-name-mismatch, experimental (tool-verified)
+  a7   "🗽 Email me"                                       -> emoji in name (inferred)
+  a8   "→"                                                 -> vague name: symbol only (inferred)
+  ok1  <button>Open menu</button>                          -> nothing flagged
+  ok2  <a href="/archive">View the full archive ↗</a>      -> nothing flagged (words carry the meaning; trailing arrow is fine)
+-->
+<button id="b1" type="button"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M1 3h14M1 8h14M1 13h14" stroke="black"/></svg></button>
+<a id="a1" href="/empty"></a>
+<a id="a2" href="/twitter"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/></svg></a>
+<p>To see the report, <a id="a3" href="/report">click here</a>.</p>
+<p>Project one. <a id="a4" href="/one">Read more</a></p>
+<p>Project two. <a id="a5" href="/two">Read more</a></p>
+<p>Project three. <a id="a6" href="/three">Read more</a></p>
+<button id="b2" type="button" aria-label="Find">Search</button>
+<a id="a7" href="mailto:test@example.com">🗽 Email me</a>
+<a id="a8" href="/next">→</a>
+<button id="ok1" type="button">Open menu</button>
+<a id="ok2" href="/archive">View the full archive ↗</a>
+</body>
+</html>

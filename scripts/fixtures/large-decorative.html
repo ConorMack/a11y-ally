@@ -1,0 +1,41 @@
+<!--
+  Expected results for the A11Y-02 large-decorative extension, before markup:
+  #large-empty: alt="", rendered 400 x 300 CSS px -> needs-human-test card.
+  #boundary: alt="", rendered 200 x 200 CSS px -> needs-human-test card.
+  #hero: alt="", rendered full width x 260 CSS px -> needs-human-test card;
+         full-bleed images can still carry meaning, so a person decides.
+  #small-empty: alt="", rendered 199 x 250 CSS px -> no new card.
+  #divider: alt="", rendered 500 x 8 CSS px -> no new card.
+  #described: rendered 400 x 300 CSS px, meaningful alt -> no new card.
+  Expected new finding kind: alt-large-decorative, exactly three cards,
+  all labeled needs-human-test. The cards should show image crops and ask
+  for confirmation, without claiming these images fail WCAG 1.1.1.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Large images marked decorative</title>
+  <style>
+    body { font: 16px/1.5 system-ui; margin: 24px; }
+    main { display: grid; gap: 16px; justify-items: start; }
+    img { display: block; object-fit: cover; }
+    #large-empty, #described { width: 400px; height: 300px; }
+    #boundary { width: 200px; height: 200px; }
+    #hero { width: calc(100vw - 48px); height: 260px; }
+    #small-empty { width: 199px; height: 250px; }
+    #divider { width: 500px; height: 8px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Large decorative image fixture</h1>
+    <img id="large-empty" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3Crect width='400' height='300' fill='%23357'/%3E%3C/svg%3E">
+    <img id="boundary" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Crect width='200' height='200' fill='%23953'/%3E%3C/svg%3E">
+    <img id="hero" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Crect width='1200' height='260' fill='%23579'/%3E%3C/svg%3E">
+    <img id="small-empty" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='199' height='250'%3E%3Crect width='199' height='250' fill='%23795'/%3E%3C/svg%3E">
+    <img id="divider" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='500' height='8'%3E%3Crect width='500' height='8' fill='%23aaa'/%3E%3C/svg%3E">
+    <img id="described" alt="Color blocks arranged in a grid" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300'%3E%3Crect width='400' height='300' fill='%23753'/%3E%3C/svg%3E">
+  </main>
+</body>
+</html>

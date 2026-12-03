@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Contrast and themes fixture</title>
+<style>
+  :root { --bg: #ffffff; --fg: #1a1a1a; --muted: #4a4a4a; --note: #333333; --link: #0645ad; --link-hover: #9db3e6; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #111111; --fg: #f0f0f0; --muted: #666666; --note: #cccccc; --link: #8ab4f8; --link-hover: #cfe0ff; } }
+  html.alt { --bg: #222222; --fg: #eeeeee; --muted: #bbbbbb; --note: #777777; --link: #8ab4f8; --link-hover: #cfe0ff; }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui; padding: 24px; display: grid; gap: 12px; justify-items: start; }
+  main { display: grid; gap: 12px; justify-items: start; }
+  .muted { color: var(--muted); }
+  .note { color: var(--note); }
+  .quote { color: #999999; background: #fafafa; padding: 6px 10px; margin: 0; }
+  #hl { color: var(--link); }
+  #hl:hover { color: var(--link-hover); }
+  #fb { color: #222222; background: #ffffff; border: 2px solid #222222; padding: 6px 12px; }
+  #fb:focus { color: #aaaaaa; outline: 3px solid #0645ad; }
+  #theme { border: 1px solid currentColor; padding: 6px 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+<!--
+  Expected results for A11Y-01, written before the code (16px normal text needs 4.5:1):
+  q1-q3  .quote  #999999 on #fafafa (2.72:1)           -> axe color-contrast, 3 nodes, ONE group, in every theme state
+  m1     .muted  #4a4a4a on #fff passes (8.9:1); with OS dark mode #666666 on #111111 (~3.4:1) -> fails only in the "dark (system setting)" scan
+  n1     .note   #333333 on #fff passes; after pressing #theme (html.alt) #777777 on #222222 (~3.4:1) -> fails only after the toggle
+  hl     link    #0645ad on #fff passes; :hover #9db3e6 on #fff (~2.1:1) -> hover contrast flagged in light only (tool-simulated), not by axe
+  (Fixed 2026-11-07 after the first run: dark and alt themes now set their own note, link and muted colors, so each element fails only where intended.)
+  fb     button  #222 on #fff passes; :focus #aaaaaa on #fff (~2.3:1)    -> focus contrast flagged (tool-simulated), not by axe
+  theme  div role=button, flips html.alt, no state        -> press-check hidden-state with a page-wide change (theme toggle)
+  ok     body text in every state passes                  -> nothing flagged
+-->
+<main>
+<div id="theme" role="button" tabindex="0" aria-label="Switch theme">◐ Theme</div>
+<p id="ok">Body text that passes in every theme.</p>
+<p id="m1" class="muted">Muted caption text.</p>
+<p id="n1" class="note">A note that only fails in the alternate theme.</p>
+<p class="quote" id="q1">First pull quote.</p>
+<p class="quote" id="q2">Second pull quote.</p>
+<p class="quote" id="q3">Third pull quote.</p>
+<a id="hl" href="#ok">A link that fades on hover</a>
+<button id="fb" type="button">A button that fades on focus</button>
+</main>
+<script>
+  const t = document.getElementById("theme");
+  const flip = () => document.documentElement.classList.toggle("alt");
+  t.addEventListener("click", flip);
+  t.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+</script>
+</body>
+</html>

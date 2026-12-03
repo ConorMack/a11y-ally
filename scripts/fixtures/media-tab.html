@@ -1,0 +1,46 @@
+<!--
+  Expected results for C2, written before the test page markup:
+  Normal page: six Tab stops in order: #before-video, #video-player,
+  #between-players, #audio-player, #unnamed, #last. No focus trap.
+  #unnamed has no accessible name and is flagged (tool-simulated).
+  The video and audio players are counted once each, not flagged as unnamed
+  or as having no visible focus. The report's Keyboard path card shows the
+  same six stops and the unnamed button as its only problem.
+
+  ?trap=1 mode: a capture-phase key handler prevents Tab from leaving the
+  video player. After more than 20 Tabs within that player, explore.mjs
+  should report a focus trap at #video-player (tool-simulated). The report
+  should show the trap. This is a deliberately scripted trap test.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Media Tab fixture</title>
+  <style>
+    body { font: 16px/1.5 system-ui; margin: 24px; }
+    main { display: grid; gap: 18px; justify-items: start; }
+    video { width: 320px; height: 180px; background: #222; }
+    audio { width: 320px; }
+    #unnamed { width: 44px; height: 44px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Media Tab fixture</h1>
+    <button type="button" id="before-video">Before video</button>
+    <video id="video-player" src="media/silent.webm" controls aria-label="Video player"></video>
+    <button type="button" id="between-players">Between players</button>
+    <audio id="audio-player" src="media/tone.ogg" controls aria-label="Audio player"></audio>
+    <button type="button" id="unnamed"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" stroke-width="2"/></svg></button>
+    <button type="button" id="last">Last button</button>
+  </main>
+  <script>
+    if (new URLSearchParams(location.search).has('trap')) {
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Tab' && document.activeElement?.id === 'video-player') event.preventDefault();
+      }, true);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Headings fixture</title>
+<style>
+  body { font: 16px/1.5 system-ui; padding: 24px; max-width: 720px; }
+  .big { font-size: 28px; font-weight: 700; margin: 24px 0 8px; }
+  .hidden-copy { display: none; }
+</style>
+</head>
+<body>
+<main>
+<!--
+  Expected results for A11Y-09, written before the code:
+  outline (visible, in order): h1 "Studio Name" · h1 "Second main title" · h3 "Skipped to three" · h2 "" (empty) · h2 "Contact" (inside a link)
+           · h2 "We design calm, useful software for people who are busy and tired of noisy apps." · h2 "Logo" (inside an svg) · h2 "Clean section" · h3 "Clean subsection"
+  axe best-practice: heading-order (h1 -> h3 skip), empty-heading (the empty h2). page-has-heading-one passes.
+  inferred: more than one visible h1 (2); heading inside a link ("Contact"); sentence-like heading (ends with a period); heading inside an SVG ("Logo");
+            looks like a heading but isn't (p.big "Our process"); hidden duplicate heading counted (1), not flagged.
+  not flagged: "Clean section" / "Clean subsection".
+-->
+<h1>Studio Name</h1>
+<h1>Second main title</h1>
+<h3>Skipped to three</h3>
+<h2></h2>
+<a href="/contact"><h2>Contact</h2></a>
+<h2>We design calm, useful software for people who are busy and tired of noisy apps.</h2>
+<svg width="200" height="40" role="img" aria-label="Logo area"><foreignObject width="200" height="40"><h2 xmlns="http://www.w3.org/1999/xhtml" style="margin:0">Logo</h2></foreignObject></svg>
+<p class="big">Our process</p>
+<p>Some body text that explains the process in a normal size.</p>
+<h2 class="hidden-copy">Hidden duplicate for another breakpoint</h2>
+<h2>Clean section</h2>
+<p>Body text.</p>
+<h3>Clean subsection</h3>
+<p>More body text.</p>
+</main>
+</body>
+</html>

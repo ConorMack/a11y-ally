@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Motion fixture</title>
+<style>
+  body { font: 16px/1.5 system-ui; padding: 24px; }
+  .box { width: 60px; height: 60px; background: #1f4fd1; margin: 16px 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes slide { from { transform: translateX(0); } to { transform: translateX(200px); } }
+  #spin { animation: spin 2s linear infinite; }
+  #once { animation: slide 2s ease-out 1 forwards; }
+  #polite { animation: spin 2s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { #polite { animation: none; } }
+  .reveal { opacity: 0; transform: translateY(40px); transition: opacity 1.2s, transform 1.2s; }
+  .reveal.in { opacity: 1; transform: none; }
+  .spacer { height: 1600px; }
+</style>
+</head>
+<body>
+<main>
+<!--
+  Expected results for A11Y-10 (with reduced motion on), written before the code:
+  #spin    CSS spin, infinite, ignores reduce          -> keeps moving (tool-verified)
+  #once    slides once over 2 s, ignores reduce        -> plays on load, stops (not "keeps moving")
+  #jitter  script nudges it 0.2 px back and forth forever -> NOT reported as moving (under the 2 px / 1 degree threshold)
+  #drift   script moves it 4 px every 100 ms, forever  -> keeps moving, past 10 s, with a distance well over 2 px
+  #polite  CSS spin that stops under reduce            -> not listed with reduce on
+  #reveal  fades and slides in when scrolled into view, ignores reduce -> plays on scroll (new finding)
+-->
+<h1>Motion fixture</h1>
+<div class="box" id="spin"></div>
+<div class="box" id="once"></div>
+<div class="box" id="jitter"></div>
+<div class="box" id="drift" style="position:relative"></div>
+<div class="box" id="polite"></div>
+<div class="spacer"></div>
+<div class="box reveal" id="reveal"></div>
+<div class="spacer"></div>
+</main>
+<script>
+  let t = 0;
+  setInterval(() => { t = 1 - t; document.getElementById("jitter").style.transform = `translateX(${t * 0.2}px)`; }, 100);
+  let x = 0;
+  setInterval(() => { x = (x + 4) % 400; document.getElementById("drift").style.left = x + "px"; }, 100);
+  new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) e.target.classList.add("in"); })).observe(document.getElementById("reveal"));
+</script>
+</body>
+</html>

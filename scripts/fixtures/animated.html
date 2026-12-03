@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Animated images fixture</title>
+<style>body { font: 16px/1.5 system-ui; padding: 24px; display: grid; gap: 16px; justify-items: start; } img { width: 160px; height: 90px; }</style>
+</head>
+<body>
+<main>
+<h1>Animated images fixture</h1>
+<!--
+  Expected results for A11Y-16, written before the code (images made with ffmpeg / gif2webp; see media/):
+  a1  long-loop.gif   80 frames, 8 s per loop, loops forever  -> flagged: runs over 5 s and loops (2.2.2, medium)
+  a2  short-once.gif  20 frames, 2 s, plays once              -> low: plays once, under 5 s
+  a3  static.gif      1 frame                                  -> ignored
+  a4  loop.apng.png   60 frames, 6 s, loops forever            -> flagged (APNG)
+  a5  anim.webp       70 frames, 7 s, loops forever            -> flagged (animated WebP)
+  Frames of each flagged image are captured at ~0, 3 and 6 s.
+-->
+<img id="a1" src="media/long-loop.gif" alt="Test pattern animation, 8 seconds">
+<img id="a2" src="media/short-once.gif" alt="Test pattern animation, 2 seconds">
+<img id="a3" src="media/static.gif" alt="Blue rectangle">
+<img id="a4" src="media/loop.apng.png" alt="Test pattern, animated PNG">
+<img id="a5" src="media/anim.webp" alt="Test pattern, animated WebP">
+</main>
+</body>
+</html>
