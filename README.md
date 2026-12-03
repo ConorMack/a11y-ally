@@ -20,7 +20,9 @@ git clone https://github.com/ConorMack/a11y-ally.git ~/.claude/skills/a11y-ally
 cd ~/.claude/skills/a11y-ally/scripts && npm run setup
 ```
 
-**Codex** (not tested yet: tell me how it goes)
+**Codex** (tested once: tell me how it goes)
+
+Codex will ask to write outside your project folder for both steps. Approve it.
 
 ```bash
 git clone https://github.com/ConorMack/a11y-ally.git ~/.agents/skills/a11y-ally
@@ -32,21 +34,25 @@ cd ~/.agents/skills/a11y-ally/scripts && npm run setup
 
 You can skip the setup step. The skill still works, but it can't run the scan itself.
 
+Then **start a new chat** so your agent picks up the skill. To check it's there: in Claude Code, type `/a11y-ally`. In Codex, run `/skills` or type `$a11y-ally`.
+
 ## Try it
 
-In your agent, from your site's folder, ask something like:
+Open your agent in your site's code folder. For a live site with no code, any folder works. Then ask something like:
 
 > Review the checkout flow at http://localhost:3000 for accessibility.
 
 > Review https://my-portfolio.com for accessibility.
 
-It asks who uses the site and which task matters most. Then it scans, walks through that task, and writes a report.
+It asks who uses the site, which task matters most, and which devices to check. Then it scans, walks through that task, and writes a report into an `app/` folder where you started.
+
+The agent does part of the review itself: it writes the walkthrough, picks what to fix first and rates each problem. The scripts do the scanning and build the report.
 
 ## Why I built it
 
 **#1: A scan alone misses most problems.** Automated checkers catch a minority of accessibility issues. So A11y Ally also tabs through each page like a keyboard user, checks moving content, and walks one task step by step as a screen-reader user would. It shows where they get stuck.
 
-**#2: Reports are hard to act on.** Most audits are long lists of rule names. This report starts with the three things to fix first. Each problem gets a pin on a screenshot, who it affects, and the fix. Severity is rated by how much it blocks the task.
+**#2: Reports are hard to act on.** Most audits are long lists of rule names. This report starts with the three things to fix first. Each problem gets who it affects and the fix, and a pin on a screenshot where it can be located. Severity is rated by how much it blocks the task.
 
 **#3: A fix can break something else.** A colour that passes in light mode can fail in dark mode. Before it suggests a CSS fix, it tests the fix in light, dark and toggled themes, and tells you if it creates new failures.
 
@@ -54,9 +60,9 @@ It asks who uses the site and which task matters most. Then it scans, walks thro
 
 ## What you get
 
-- `app/report.html`: a visual report. A screenshot of each page, a numbered pin on each problem, "Start here" at the top, the task walkthrough, and the evidence folded away below.
+- `app/report.html`: a visual report. A screenshot of each page, a numbered pin on each problem it can locate, "Start here" at the top, the task walkthrough, and the evidence folded away below.
 - `app/review-<date>.md`: the same review as text.
-- `app/scans/`: the raw scan output.
+- `app/site/` (a whole site) or `app/scans/` (one page): the raw scan output.
 
 ## Fixing what it found
 
