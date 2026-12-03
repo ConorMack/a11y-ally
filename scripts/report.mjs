@@ -783,7 +783,8 @@ const walkView = wt?.steps?.length ? `<section aria-labelledby="walk-h" class="w
   ${wt.who || wt.task ? `<p>${wt.who ? `<strong>${esc(wt.who)}</strong>` : ""}${wt.who && wt.task ? " · " : ""}${esc(wt.task || "")}</p>` : ""}
   <ol class="walk-steps">${wt.steps.map((s) => { const r = s.result === "stuck" ? ["stuck", "Stuck"] : s.result === "ok" ? ["ok", "Works"] : ["unsure", "Not sure"];
     return `<li class="ws ws-${r[0]}"><span class="ws-r">${r[1]}</span> ${esc(s.text)}${s.label ? ` <span class="tag ev-${LABELS.find((x) => x[0] === s.label)?.[1] || "not"}">${esc(s.label)}</span>` : ""}${/^\d+$/.test(String(s.fix ?? "")) ? ` <a href="#a${esc(s.fix)}">See fix ${esc(s.fix)}</a>` : ""}${s.detail || (s.fix && !/^\d+$/.test(String(s.fix))) ? `<br><span class="muted">${esc(s.detail || s.fix)}</span>` : ""}</li>`; }).join("")}</ol>
-  ${wt.note ? `<p class="muted">${esc(wt.note)}</p>` : ""}</section>` : "";
+  ${wt.note ? `<p class="muted">${esc(wt.note)}</p>` : ""}</section>` : `<section aria-labelledby="walk-h" class="walk"><h2 id="walk-h">Walking the task</h2><p class="muted">No walkthrough was written for this review. Every review should follow one person through the task, step by step (SKILL.md step 8).</p></section>`;
+if (!wt?.steps?.length) noteWarnings.push(`no "walkthrough" in the notes. Every review needs one: one person doing the task, step by step.`);
 const startHere = notes.top?.length ? `<section aria-labelledby="top-h" class="start"><h2 id="top-h">Start here</h2><ol class="top">${notes.top.map((t) => `<li>${esc(t)}</li>`).join("")}</ol></section>` : "";
 
 const needsHuman = notes.needsHuman || [
