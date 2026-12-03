@@ -235,7 +235,7 @@ for (const [url, p] of pages) for (const [vp, v] of Object.entries(p.views)) {
     const tw = v.explore.tabWalk;
     if (tw?.file && !tw.error && k.stops?.length) {
       const seen = new Set(); const path = [];
-      for (const st of k.stops) { const key = st.id || st.sel + "|" + st.name; if (seen.has(key)) break; seen.add(key); if (st.builder) continue; /* Framer editor bar or badge: builder UI visitors never get, so it isn't a stop on their path (C1). */ path.push({ n: path.length + 1, name: st.name || "(no name)", box: st.box, flags: [!st.visibleFocus && "no visible focus", st.visibleFocus && st.ring && !st.ring.ua && st.ring.ratio != null && st.ring.ratio < 3 && "faint focus ring", st.obscured?.all && "focus hidden", !st.name && "no name", !st.onScreen && "off screen"].filter(Boolean) }); }
+      for (const st of k.stops) { const key = st.id || st.sel + "|" + st.name; if (seen.has(key)) break; seen.add(key); if (st.builder) continue; /* Framer editor bar or badge: builder UI visitors never get, so it isn't a stop on their path (C1). */ path.push({ n: path.length + 1, name: st.name || "(no name)", role: st.role, box: st.box, flags: [!st.visibleFocus && "no visible focus", st.visibleFocus && st.ring && !st.ring.ua && st.ring.ratio != null && st.ring.ratio < 3 && "faint focus ring", st.obscured?.all && "focus hidden", !st.name && "no name", !st.onScreen && "off screen"].filter(Boolean) }); }
       const missed = [...(k.notReached || []).map((c) => ({ name: c.text || c.sel, box: c.box, why: "Tab never reaches it" })), ...(k.fakeClickable || []).map((c) => ({ name: c.text || c.sel, box: c.box, why: "looks clickable, not a control" }))].filter((m) => m.box);
       const probs = path.filter((p) => p.flags.length).length + missed.length + (k.trap ? 1 : 0);
       add(url, vp, { kind: "keyboard-path", keyExtra: vp, title: `Keyboard path: ${path.length} Tab stop${path.length === 1 ? "" : "s"}${k.trap ? ", then a trap" : ""}${probs ? `, ${probs} problem${probs === 1 ? "" : "s"}` : ", no problems found"}`,
@@ -672,6 +672,8 @@ const plainTitle = (f) => {
   if (NAME_KINDS.test(f.kind)) return `The ${thingOf(f)} ${roleOf(f)} has no name a screen reader can say`.replace(/\s+/g, " ");
   if (f.kind === "axe:color-contrast") return `Text is too faint to read${f.contrast?.sample ? `: "${f.contrast.sample.slice(0, 40)}"` : ""}`;
   if (f.kind === "axe:page-has-heading-one") return "The page has no main heading";
+  if (f.kind === "keyboard-path" && f.kpath) { const bad = [...f.kpath.path.filter((s) => s.flags.length).map((s) => s.name === "(no name)" ? [`the ${s.role === "a" ? "link" : s.role || "control"} has no name`, ...s.flags.filter((x) => x !== "no name")].join(", ") : `"${s.name}": ${s.flags.join(", ")}`), ...f.kpath.missed.map((m) => `"${m.name}" (${m.why})`)];
+    return `${f.kpath.trap ? "Keyboard focus gets stuck. " : ""}On the keyboard path: ${bad.join("; ") || "see the evidence"}`; }
   if (f.kind === "alt-quality") return `An image's description is a file name`;
   if (f.kind === "axe:image-alt") return "An image has no description";
   return f.title;
@@ -700,7 +702,6 @@ const actionView = actionPages.map((url) => {
   const groups = new Map();
   for (const f of findings.filter((x) => x.url === url && x.kind !== "note")) {
     if (HUMAN_ONLY.has(f.label)) { checkByHand.push(f); continue; }
-    if (f.kind === "keyboard-path" && f.severity !== "high") continue; // its per-control problems have their own actions
     const k = (f.sel ? lastSel(f) : f.kind) + "|" + (ISSUES.get(f.kind)?.file || f.kind);
     (groups.get(k) || groups.set(k, []).get(k)).push(f);
   }
@@ -716,6 +717,8 @@ const actionView = actionPages.map((url) => {
   const pins = src ? acts.filter((a) => a.box).map((a) => `<a class="pin sev-${a.sev}" href="#a${a.n}" style="left:${pct(a.box.x, shot.size.w)};top:${pct(a.box.y, shot.size.h)}" aria-label="Fix ${a.n}: ${esc(plainTitle(a.lead))}">${a.n}</a>`).join("") : "";
   const who = (a) => { const p = a.g.map((f) => ISSUES.get(f.kind)).find(Boolean); return p?.who ? `<p><span class="k">Who it affects</span> ${firstSentence(p.who)}</p>` : ""; };
   const hid = "act-" + actionPages.indexOf(url);
+  if (!acts.length) return `<section class="actions" aria-labelledby="${hid}"><h2 id="${hid}">Nothing the tools could confirm${actionPages.length > 1 ? ` on <code>${esc(pathOf(url))}</code>` : ""}</h2>
+  <p>The scan, keyboard pass and motion check found no problem they could confirm. That doesn't make the page accessible. Most problems need a person, so start with the hand checks below.</p></section>`;
   return `<section class="actions" aria-labelledby="${hid}">
   <h2 id="${hid}">${acts.length} thing${acts.length === 1 ? "" : "s"} to fix${actionPages.length > 1 ? ` on <code>${esc(pathOf(url))}</code>` : ""}</h2>
   ${src ? `<figure class="pinmap"><div class="pinscroll"><div class="pinwrap"><img src="${src}" alt="The page as the scan saw it, with a numbered pin on each problem. The numbers match the list below.">${pins}</div></div><figcaption class="muted">Numbers match the fixes below. Problems with no single spot on the page have no pin.</figcaption></figure>` : ""}
