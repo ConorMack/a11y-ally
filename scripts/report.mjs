@@ -691,7 +691,7 @@ const fixParts = (f, group) => {
   if (group.some((x) => x.kind === "anim-image")) return { line: "Swap each GIF for a still image with a play button, or for a video with visible pause controls.", more: "<ul><li>A video lets people pause, and it's usually far smaller than the GIF.</li><li>If it must stay a GIF, make it stop within 5 seconds and offer a way to replay it.</li></ul>" };
   const g = group.find((x) => x.contrast) || f;
   if (g.contrast) { const cg = contrastGroups.find((c) => c.fg === g.contrast.fg.toLowerCase()); const best = cg?.proposal;
-    return { line: best ? `Darken the text to <strong>${esc(best.color)}</strong> (${best.ratios.map((r) => `${r.ratio}:1 on ${esc(r.bg)}`).join(", ")}). Calculated. It changes your brand colour, so it's your call.` : `Raise the contrast to at least ${esc(g.contrast.need)}:1.`, more: cg?.styles.size === 1 ? `<p>Every element here uses the text style <code>${esc([...cg.styles][0])}</code>, so one style edit covers them.</p>` : "" }; }
+    return { line: best ? `Darken the text to <strong>${esc(best.color)}</strong> (${best.ratios.map((r) => `${r.ratio}:1 on ${esc(r.bg)}`).join(", ")}). Calculated. It changes your brand colour, so it's your call.` : `Raise the contrast to at least ${esc(g.contrast.need)}:1.`, more: (cg?.styles.size === 1 ? `<p>Every element here uses the text style <code>${esc([...cg.styles][0])}</code>, so one style edit covers them.</p>` : "") + (hasThemes ? `<p><strong>This site has more than one theme.</strong> The colour above is calculated for this theme only, and may fail in the other. Use a theme colour token if the site has one, and test the change in every theme with <code>css-check.mjs</code> before publishing.</p>` : "") }; }
   const p = ISSUES.get(f.kind) || group.map((x) => ISSUES.get(x.kind)).find(Boolean);
   if (p?.fix) { const lines = ownerMd(p.fix).split("\n").filter((l) => /^(- |\d+\. )/.test(l.trim()));
     const pick = lines.find((l) => (anyScan?.platform?.name || "").toLowerCase() && l.toLowerCase().includes(String(anyScan.platform.name).toLowerCase())) || lines[0] || "";
@@ -709,6 +709,8 @@ const pageShot = (url) => { const p = pages.get(url); if (!p) return null;
   const px = v && pngSize(v.scan.screenshot);
   return v ? { file: v.scan.screenshot, size: px ? { w: v.scan.pageSize.w, h: px.h * v.scan.pageSize.w / px.w } : v.scan.pageSize } : null; };
 // One element, however a tool wrote its selector: "button.framer-x" (keyboard pass) and ".framer-x" (axe).
+// Scans of a second theme (--themes) exist: a calculated colour may pass in one theme and fail in the other.
+const hasThemes = [...pages.values()].some((p) => Object.keys(p.views).some((k) => /§.*(dark|theme|toggle|after-clicks)/i.test(k)));
 const lastSel = (f) => (f.sel || "").split(/\s+/).pop().replace(/^[a-z][\w-]*(?=[.#])/i, "");
 const isReadableCloseup = (f) => f.kind === "contrast-undecided" && /^Judged from a screenshot: readable/i.test(f.detail || "");
 const checkByHand = [];

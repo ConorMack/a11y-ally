@@ -31,6 +31,7 @@ This skill packages a small knowledge base from Conor Mack's MS work at Pratt (I
 | `scripts/site.mjs` | Finds up to N same-site pages and runs the scan, keyboard pass and (optionally) motion check on each. One row per page. |
 | `scripts/report.mjs` | Builds one self-contained HTML report from all the above, plus the reviewer's `notes.json`. |
 | `scripts/compare.mjs` | Compares a before and after scan: fixed, still failing, new. |
+| `scripts/css-check.mjs` | Tries a CSS fix on the live page in a headless browser, in light mode, dark mode and after a theme toggle, and reports failures fixed and created. Changes nothing on the site. |
 | `scripts/compare-explore.mjs` | Compares a before and after keyboard pass (`.explore.json`) the same way. |
 | `scripts/check-issues.mjs` | Checks that the issue pages, this file's issue-page table, `references/index.md` and report.mjs agree. For people editing the skill, not for reviews. |
 | `references/platforms/` | Where to fix things in Framer and Squarespace editors, from their help docs. |
@@ -315,8 +316,15 @@ Use this only when Framer's own agent tools are connected in this session (the `
    - Never set `ariaRole` on an image frame. It lands on the wrapper, not the `<img>`, and creates a new axe failure. Alt text alone is right.
    - `reducedMotion` reports success but doesn't save. For motion, use the guide path.
    - `ariaPressed` stays at the value you set. Unless it's bound to the toggle's changing state (untested), say the state still needs a person to check.
+   - A blockquote style's text colour can't be set. `SET <id> color=…` and similar report "applied cleanly" and save nothing. Framer's default blockquote text is `#999`, which fails 4.5:1 on light backgrounds. Use step 7.
 5. **Read back every write.** "Applied cleanly" doesn't mean saved. Read the node again and confirm each value. Report any value that didn't stick.
-6. **Publishing is the owner's call.** Ask before publishing. Then re-scan the live URL with the same flags and compare, as in the code path. Report it the same way. Framer's publish preview can't be scanned unless the project has staging: on a project without it, the preview returns only the live URL, so the first scan of a change is after publishing. `compare.mjs` only diffs axe rules; for heading changes, check `headings` in the new scan JSON instead.
+7. **When the tools can't reach a setting: a CSS override.** Some fixes, like a blockquote style's text colour, have no agent attribute. Then:
+   - Find the class on the live page (`blockquote.framer-styles-preset-…`) and write the smallest rule that fixes it. Prefer the site's own colour token, `var(--token-<id>, <fallback>)`, over a hex value: tokens switch with the theme, and a hex value that passes in light mode can fail in dark mode.
+   - Test it first: `node "<this skill's folder>/scripts/css-check.mjs" <url> --css "<rule>" --target "<selector>" --toggle "<theme toggle selector>"`. Ship it only if the verdict says it fixes failures and creates none. Show the owner the table.
+   - With the owner's yes, write it with `framer.setCustomCode({ location: "headEnd", html: "<style>/* a11y-ally: <finding> */ <rule></style>" })`. This is the agent's own code slot, separate from the owner's Site Settings code. Read it back with `framer.getCustomCode()`. To undo, set `html` to `null`.
+   - Tell the owner it's a patch, and give the lasting fix as a guide-path step (for a blockquote: Assets → Blockquote Styles → text colour). Once they make that change, clear the override.
+   - Untested until it's been published and re-scanned on a real site. Say so until then.
+8. **Publishing is the owner's call.** Ask before publishing. Then re-scan the live URL with the same flags and compare, as in the code path. Report it the same way. Framer's publish preview can't be scanned unless the project has staging: on a project without it, the preview returns only the live URL, so the first scan of a change is after publishing. `compare.mjs` only diffs axe rules; for heading changes, check `headings` in the new scan JSON instead.
 
 ## Questions about the wiki
 
