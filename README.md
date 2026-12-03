@@ -1,60 +1,93 @@
-# A11y Ally (Claude skill)
+# A11y Ally
 
-From Conor. A Claude Code skill for reviewing an app's UI and accessibility. It uses my notes from my MS work at Pratt as the lens, and it runs a real axe scan on your pages.
+An accessibility review skill for coding agents. Give it a website. It checks the site the way a disabled person might use it, and tells you what to fix first.
 
-## Install
+I built it from my notes from my MS at Pratt, on top of WCAG 2.2 and W3C's ARIA patterns.
 
-1. Clone it into your Claude skills folder:
+> **Early days.** This is a first version, a baseline. I tested it on my own portfolio and a few test sites. It will miss things and get things wrong. [Tell me when it does](#tell-me-what-broke) and I'll keep improving it.
 
-   ```bash
-   git clone https://github.com/ConorMack/a11y-ally.git ~/.claude/skills/a11y-ally
-   ```
+## Setup (2 minutes)
 
-2. One-time setup for the scan (needs Node 18+, downloads about 150 MB for Chromium):
+You need Node 18 or newer. The scan downloads about 150 MB for a browser, once.
 
-   ```bash
-   cd ~/.claude/skills/a11y-ally/scripts && npm run setup
-   ```
+**Claude Code**
 
-   You can skip this. The skill still works, but it can't run the scan itself.
+```bash
+git clone https://github.com/ConorMack/a11y-ally.git ~/.claude/skills/a11y-ally
+```
 
-## Use
+```bash
+cd ~/.claude/skills/a11y-ally/scripts && npm run setup
+```
 
-In Claude Code, from your app's folder, ask something like:
+**Codex** (not tested yet: tell me how it goes)
+
+```bash
+git clone https://github.com/ConorMack/a11y-ally.git ~/.agents/skills/a11y-ally
+```
+
+```bash
+cd ~/.agents/skills/a11y-ally/scripts && npm run setup
+```
+
+You can skip the setup step. The skill still works, but it can't run the scan itself.
+
+## Try it
+
+In your agent, from your site's folder, ask something like:
 
 > Review the checkout flow at http://localhost:3000 for accessibility.
 
-Claude asks who uses the app and which task matters most. Then it scans, checks and writes a report to `app/review-<date>.md`. It also builds a visual report, `app/report.html`. It starts with a screenshot of your page, a numbered pin on each problem and a short list of what to fix first. The full evidence is folded away below. Scan output goes in `app/scans/`.
+> Review https://my-portfolio.com for accessibility.
 
-## Fix it
+It asks who uses the site and which task matters most. Then it scans, walks through that task, and writes a report.
 
-After the review, ask Claude to fix what it found.
-- **Code sites:** it shows you each change first, makes the smallest fix, then re-scans and shows what's fixed, still failing or new.
-- **Framer and Squarespace:** it writes a step-by-step guide for your editor, taken from those platforms' help docs. It says plainly when something can't be fixed on that platform. After you publish, it re-scans the live site.
+## Why I built it
+
+**#1: A scan alone misses most problems.** Automated checkers catch a minority of accessibility issues. So A11y Ally also tabs through each page like a keyboard user, checks moving content, and walks one task step by step as a screen-reader user would. It shows where they get stuck.
+
+**#2: Reports are hard to act on.** Most audits are long lists of rule names. This report starts with the three things to fix first. Each problem gets a pin on a screenshot, who it affects, and the fix. Severity is rated by how much it blocks the task.
+
+**#3: A fix can break something else.** A colour that passes in light mode can fail in dark mode. Before it suggests a CSS fix, it tests the fix in light, dark and toggled themes, and tells you if it creates new failures.
+
+**#4: Tools overstate what they know.** Every finding says how it was found: `tool-verified`, `tool-simulated`, `inferred`, `needs-human-test` or `not-checked`. It never says your site "passes WCAG." Most real problems need a person to check them, and the report says so.
+
+## What you get
+
+- `app/report.html`: a visual report. A screenshot of each page, a numbered pin on each problem, "Start here" at the top, the task walkthrough, and the evidence folded away below.
+- `app/review-<date>.md`: the same review as text.
+- `app/scans/`: the raw scan output.
+
+## Fixing what it found
+
+It always asks before it changes anything.
+
+| Your site | What it does |
+| --- | --- |
+| Code (React, plain HTML, anything you can edit) | Shows each change, makes the smallest fix, then re-scans. |
+| Framer | Gives you editor steps. If Framer's agent tools are connected, it can make the change itself. |
+| Squarespace | Gives you step-by-step editor steps from Squarespace's help docs. |
+| Webflow, Wix, WordPress, others | Reviews them. No editor guide yet. [Ask for one](https://github.com/ConorMack/a11y-ally/issues/new?template=3-support-my-builder.yml). |
 
 "Fixed" means the scan no longer sees the problem. Keyboard and screen-reader checks still need a person.
 
-## What to expect
+## Limits
 
-- Every finding is labeled `tool-verified`, `tool-simulated`, `inferred`, `needs-human-test` or `not-checked`. `tool-simulated` means a script acted like a keyboard or screen-reader user. It is not a real one. Most real accessibility problems land in `needs-human-test`. That is honest, not a gap in the skill.
-- It never says your app "passes WCAG." A scan catches a minority of issues. Test by hand with a keyboard and a screen reader too.
 - It can't sign in. For pages behind a login, give it a local URL, code or screenshots.
-- The concept pages are short AI-written summaries of public sources (W3C, WebAIM, government sites, published papers). Each page lists its sources. I have not reviewed them yet, and each page says so. The three case pages are my own project work, also summarized by an AI.
+- The concept pages are short AI-written summaries of public sources (W3C, WebAIM, government sites, published papers). Each lists its sources. I haven't reviewed them yet, and each page says so. The three case pages are my own project work, also summarized by an AI.
 - My notes are small on purpose. Known gaps are listed in `references/index.md`.
-- It also carries the full WCAG 2.2 criteria and the ARIA Authoring Practices patterns from W3C, so it can cite criteria by number and check custom widgets. Those are W3C's words, not mine. `NOTICE.md` has their licenses. Keep it with the folder.
+- It carries the full WCAG 2.2 criteria and W3C's ARIA patterns, so it can cite criteria by number. Those are W3C's words, not mine. `NOTICE.md` has their licenses.
+- Papers and articles are cited, not copied.
 
-## What is not in here
-
-Papers and articles are cited, not copied. W3C's Understanding docs are linked, not copied.
-
-Your app and its code never need to come back to me. If it helps to talk through a finding, just ask.
+Your site and its code never come back to me.
 
 ## Tell me what broke
 
-I want to know where it fails. Open an issue on this repo and pick a form:
-- **Something went wrong:** setup, a crash, a fix that didn't save.
-- **It missed something or got it wrong:** a missed problem, a false alarm, a bad fix or a wrong label. These help most.
-- **Support my builder:** the next site builder you need guides for.
+This is how it gets better. Open an issue and pick a form:
+
+- [**Something went wrong**](https://github.com/ConorMack/a11y-ally/issues/new?template=1-something-broke.yml): setup, a crash, a fix that didn't save.
+- [**It missed something or got it wrong**](https://github.com/ConorMack/a11y-ally/issues/new?template=2-wrong-or-missed.yml): a missed problem, a false alarm, a bad fix or a wrong label. These help most.
+- [**Support my builder**](https://github.com/ConorMack/a11y-ally/issues/new?template=3-support-my-builder.yml): the next site builder you need.
 
 Please leave out passwords, keys, private URLs and anyone's personal details.
 
