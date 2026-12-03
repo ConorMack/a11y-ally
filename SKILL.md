@@ -218,11 +218,13 @@ If nothing is bought, booked or signed up for (a portfolio, a blog), ask what a 
 ### 7. Prioritize
 Rank by severity, reach and effort. Three clear actions at the top, not a long list. (`oppia-heuristic-evaluation`)
 
-Severity (a working scale, not Conor's published one):
-- **High:** blocks or badly slows a core task for some users, no workaround.
-- **Medium:** real friction, or excludes some users from a secondary task, with a workaround.
-- **Low:** minor, cosmetic or inconsistent, no loss of function.
+Rate severity by what the problem does to the scoped task, for the people in scope. Ask: could they finish the task? (After Brown, *Communicating Design*, Table 12.3, which rates by task completion. This four-level version is a working scale, not Conor's published one.)
+- **High:** some people in scope can't finish the task, and there's no workaround.
+- **Medium:** they finish, but with real trouble, or they miss something the task depends on.
+- **Low:** they finish. It's friction, polish or inconsistency.
 - **Unknown:** not tested. Say what test would settle it.
+
+A problem off the task's path is usually low. If it blocks some other core task, rate it against that task and name it. The tools' own ratings (axe's impact) measure the barrier, not the task. Keep them beside yours: rate every action in `notes.json` (a finding with `about` for tool cards), and the report shows "for the task" with the tool's rating next to it. Any card you didn't rate is marked "tool's rating, not rated for the task".
 
 Severity follows the evidence. A `needs-human-test` finding gets "Unknown" or a conditional rating ("high if the names are missing"). An `inferred` finding read straight from code (a `div` used as a button) can be rated by its likely impact. Write it as "High (from code)". A finding with mixed labels takes the rating of its strongest evidence, with the condition stated.
 

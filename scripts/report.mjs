@@ -727,9 +727,12 @@ const acts = [...groupsByKey.values()].map((g) => {
   g.sort((a, b) => evOrder(a.label) - evOrder(b.label));
   const lead = g.find((f) => f.kind === "note") || g.find((f) => f.reviewerNote?.title) || g.find((f) => f.kind.startsWith("axe:")) || g[0];
   const box = g.map((f) => f.boxes?.desktop).find(Boolean) || findings.find((x) => x.url === lead.url && lead.sel && lastSel(x) === lastSel(lead) && x.boxes?.desktop)?.boxes.desktop;
-  const sev = g.map((f) => f.severity).sort((a, b) => sevOrder(a) - sevOrder(b))[0];
+  const rated = g.filter((f) => (f.kind === "note" && f.severity) || f.reviewerNote?.now);   // the reviewer's task rating wins over the tools'
+  const sev = (rated.length ? rated : g).map((f) => f.severity).sort((a, b) => sevOrder(a) - sevOrder(b))[0];
   const toolSev = g.map((f) => f.reviewerNote?.now && f.reviewerNote.was !== f.reviewerNote.now ? f.reviewerNote.was : null).find(Boolean);
-  return { g, lead, box, sev, toolSev, url: lead.url, labels: [...new Set(g.map((f) => f.label))].sort((a, b) => evOrder(a) - evOrder(b)) };
+  // Rated for the task: the reviewer wrote this finding, or set a severity on the tool card (SKILL.md step 7).
+  const byTask = g.some((f) => (f.kind === "note" && f.severity) || f.reviewerNote?.now);
+  return { g, lead, box, sev, toolSev, byTask, url: lead.url, labels: [...new Set(g.map((f) => f.label))].sort((a, b) => evOrder(a) - evOrder(b)) };
 }).sort((a, b) => sevOrder(a.sev) - sevOrder(b.sev) || evOrder(a.labels[0]) - evOrder(b.labels[0]));
 for (const a of acts) a.group = groupOf(a);
 let actionN = 0;
@@ -746,7 +749,7 @@ const actCard = (a) => { const fx = fixParts(a.lead, a.g); const p = a.g.map((f)
       ${p?.who ? `<dt>Who it affects</dt><dd>${firstSentence(p.who)}</dd>` : ""}
       <dt>Fix</dt><dd>${fx.line || "See the evidence."}${fx.more ? `<details class="steps"><summary>Steps</summary>${fx.more}</details>` : ""}</dd>
     </dl>
-    <ul class="tags" aria-label="How it was found">${a.labels.map((l) => `<li class="tag ev-${LABELS.find((x) => x[0] === l)?.[1] || "not"}">${esc(l)}</li>`).join("")}<li class="tag sev-${a.sev}">${esc(a.sev === "unknown" ? "severity unknown" : a.sev)}${a.toolSev ? ` <span class="muted">(tool said ${esc(a.toolSev)})</span>` : ""}</li>${a.lead.criterion && /^\d/.test(a.lead.criterion) ? `<li class="tag plain">WCAG ${esc(a.lead.criterion)}</li>` : ""}</ul>
+    <ul class="tags" aria-label="How it was found">${a.labels.map((l) => `<li class="tag ev-${LABELS.find((x) => x[0] === l)?.[1] || "not"}">${esc(l)}</li>`).join("")}<li class="tag sev-${a.sev}">${esc(a.sev === "unknown" ? "severity unknown" : a.sev)}${a.byTask ? (a.sev === "unknown" ? "" : " for the task") + (a.toolSev ? ` <span class="muted">(tool said ${esc(a.toolSev)})</span>` : "") : ` <span class="muted">(tool's rating, not rated for the task)</span>`}</li>${a.lead.criterion && /^\d/.test(a.lead.criterion) ? `<li class="tag plain">WCAG ${esc(a.lead.criterion)}</li>` : ""}</ul>
     <p class="muted">Evidence: ${(() => { const seen = {}; return a.g.map((f) => { let t = (multiPage ? pathOf(f.url) + " " : "") + (f.viewports || []).join(" + ") || "details"; seen[t] = (seen[t] || 0) + 1; if (seen[t] > 1) t += ` (${seen[t]})`; return f._id ? `<a href="#${f._id}">${esc(t)}</a>` : esc(t); }).join(" · "); })()}</p>
   </div></li>`; };
 let pinOpen = false;
@@ -760,6 +763,7 @@ const pinMaps = [...pages.keys()].filter((u) => u !== "(site-wide)").map((url) =
 const actionView = !acts.length
   ? `<section class="actions" aria-labelledby="act-h"><h2 id="act-h">Nothing the tools could confirm</h2><p>The scan, keyboard pass and motion check found no problem they could confirm. That doesn't make the site accessible. Most problems need a person, so start with the hand checks below.</p></section>`
   : `<section class="actions" aria-labelledby="act-h"><h2 id="act-h">${acts.length} thing${acts.length === 1 ? "" : "s"} to fix</h2>
+  <p class="muted">Severity is what each problem does to the task${notes.aim ? " in the aim" : ""}. High: some people can't finish it. Medium: they finish with real trouble, or miss something it depends on. Low: friction.${acts.some((a) => !a.byTask) ? ` ${acts.filter((a) => !a.byTask).length} still carr${acts.filter((a) => !a.byTask).length === 1 ? "ies" : "y"} only the tool's rating.` : ""}</p>
   ${pinMaps ? `<div class="pins"><p class="muted">Where they are. Numbers match the fixes. Problems with no single spot have no pin.</p>${pinMaps}</div>` : ""}
   ${GROUPS.map(([key, name, blurb]) => { const list = acts.filter((a) => a.group === key); return list.length ? `<section class="act-group" aria-labelledby="g-${key}"><h3 id="g-${key}" class="group-h">${esc(name)} <span class="muted">${list.length}</span></h3><p class="muted">${esc(blurb)}</p><ol class="act-list">${list.map(actCard).join("")}</ol></section>` : ""; }).join("")}
 </section>`;
