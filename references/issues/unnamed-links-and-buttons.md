@@ -1,7 +1,7 @@
 ---
 title: Unnamed links and buttons
 type: issue
-matches: ["axe:link-name", "axe:button-name", "axe:aria-command-name", "axe:input-button-name", "axe:label-content-name-mismatch", "unnamed", "vague-name", "emoji-name", "same-name"]
+matches: ["axe:link-name", "axe:button-name", "axe:aria-command-name", "axe:input-button-name", "axe:label-content-name-mismatch", "unnamed", "chrome-unnamed", "vague-name", "emoji-name", "same-name"]
 provenance: ai-summary-of-public-sources
 reviewed_by_conor: true
 confidence: high

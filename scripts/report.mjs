@@ -243,7 +243,35 @@ for (const [url, p] of pages) for (const [vp, v] of Object.entries(p.views)) {
       for (const d of im.largeDecorative || []) add(url, vp, { kind: "alt-large-decorative", sel: d.sel, title: "Large image marked decorative: confirm it carries no meaning", severity: "medium", label: "needs-human-test", criterion: "1.1.1",
         img: crop(d.i), detail: `This image is ${d.w} × ${d.h} CSS pixels and has alt="", so assistive technology normally skips it. Size alone cannot show whether it carries meaning. Look at the image in context; if it does, write alt text that serves its purpose. The owner decides the wording. Image: ${d.src}.` });
     }
-    for (const r of s.incomplete || []) if (r.id !== "color-contrast") add(url, vp, { kind: "axe-incomplete:" + r.id, title: `axe couldn't decide: ${r.help}`, severity: "unknown", label: "needs-human-test", criterion: crit(r.tags), detail: `${r.nodeCount} element(s). Check by hand.`, before: r.nodes[0]?.html });
+    // Name each element axe couldn't decide on (up to 30 per rule), with axe's reason, so the owner knows
+    // where to look. One line per rule in "Check by hand"; each element gets an evidence card.
+    for (const r of s.incomplete || []) if (r.id !== "color-contrast") {
+      const ns = (r.nodes || []).slice(0, 30);
+      if (!ns.length) add(url, vp, { kind: "axe-incomplete:" + r.id, title: `axe couldn't decide: ${r.help}`, severity: "unknown", label: "needs-human-test", criterion: crit(r.tags), detail: `${r.nodeCount} element(s). Check by hand.` });
+      for (const [i, n] of ns.entries()) add(url, vp, { kind: "axe-incomplete:" + r.id, sel: n.target.join(" "), title: `axe couldn't decide: ${r.help}`, severity: "unknown", label: "needs-human-test",
+        criterion: crit(r.tags) || "best practice", rule: r.id, box: n.box, before: n.html,
+        detail: ((n.summary || "").replace(/^Fix (any|all) of the following:\s*/i, "").replace(/\s+/g, " ").trim() || "axe gave no reason.") + " Check by hand." + (i === 0 && r.nodeCount > ns.length ? ` ${r.nodeCount - ns.length} more element(s) not listed.` : "") });
+    }
+  }
+  // Chrome's accessibility tree gives these no name, and neither axe nor the Tab walk said so (explore.mjs chromeUnnamed).
+  // Match on attributes that don't change after load (Framer rewrites style and adds data-* attributes).
+  // axe shortens long values with "...", so a shortened value matches on its prefix.
+  const tagOf = (h) => { const o = (h || "").replace(/\s+/g, " ").match(/^<([a-z0-9-]+)([^>]*)>?/i); if (!o) return null;
+    const at = (n) => (o[2].match(new RegExp(`\\s${n}="([^"]*)"?`, "i")) || [])[1] || "";
+    return [o[1].toLowerCase(), at("id"), at("class"), at("href"), at("name"), at("type"), at("role")]; };
+  const same = (a, b) => a === b || (a.endsWith("...") && b.startsWith(a.slice(0, -3))) || (b.endsWith("...") && a.startsWith(b.slice(0, -3)));
+  const flaggedKeys = [...(s?.violations || []), ...(s?.incomplete || [])].flatMap((r) => r.nodes.map((n) => tagOf(n.html))).filter(Boolean);
+  const isFlagged = (h) => { const k = tagOf(h); return !!k && flaggedKeys.some((f) => f.every((v, i) => same(v, k[i]))); };
+  const walkSels = new Set((v.explore?.keyboard?.unnamed || []).map((x) => x.sel));
+  for (const x of v.explore?.chromeUnnamed || []) {
+    if (isFlagged(x.html) || walkSels.has(x.sel)) continue;
+    // A field with a placeholder: axe counts the placeholder as its name and Chrome usually does too. Two Framer
+    // forms read as unnamed in Chrome anyway; until a screen reader settles why, don't claim "no name".
+    if (/^(textbox|searchbox|combobox)$/.test(x.role) && /\splaceholder="[^"]+"/i.test(x.html)) continue;
+    const role = x.role;
+    add(url, vp, { kind: "chrome-unnamed", sel: x.sel, title: `Chrome gives this ${role} no name`, severity: "high", label: "tool-simulated", criterion: "4.1.2",
+      detail: `In Chrome's accessibility tree this ${role} has no name, so a screen reader would announce only "${role}". axe didn't flag it. Give it a name a person would use: visible text, a label, or aria-labelledby pointing at text that has words.`,
+      before: x.html, box: x.box });
   }
   const k = v.explore?.keyboard;
   if (k) {
@@ -963,7 +991,10 @@ ${actionView}
 ${wentWellView}
 <section aria-labelledby="hand-h" class="hand"><h2 id="hand-h">Check these by hand</h2>
 <p class="muted">The tools couldn't decide these. A person needs to look.</p>
-<ul>${checkByHand.map((f) => `<li>${esc(f.title)}${f._id ? ` <a href="#${f._id}" class="muted">evidence</a>` : ""}</li>`).join("")}${needsHuman.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>
+<ul>${(() => { const lines = [], byRule = new Map();   // one line per needs-review rule and page, however many elements
+  for (const f of checkByHand) { const k = f.kind.startsWith("axe-incomplete:") ? f.url + "|" + f.kind : null;
+    if (k && byRule.has(k)) { byRule.get(k).n++; continue; } const o = { f, n: 1 }; if (k) byRule.set(k, o); lines.push(o); }
+  return lines.map(({ f, n }) => `<li>${esc(f.title)}${n > 1 ? ` <span class="muted">(${n} elements)</span>` : ""}${f._id ? ` <a href="#${f._id}" class="muted">evidence</a>` : ""}</li>`).join(""); })()}${needsHuman.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>
 <details class="evidence" id="evidence"><summary><span>All the evidence</span> <span class="muted">${findings.length} cards from the scan, keyboard pass and motion check</span></summary>
 <div class="evidence-body">
 ${contrastFixes()}
