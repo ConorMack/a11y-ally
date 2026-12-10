@@ -7,7 +7,7 @@
     "setup": "npm install && npx playwright install chromium"
   },
   "dependencies": {
-    "@axe-core/playwright": "4.10.2",
+    "@axe-core/playwright": "4.14.1",
     "playwright": "1.64.1"
   }
 }
