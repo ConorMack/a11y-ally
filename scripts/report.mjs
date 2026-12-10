@@ -742,6 +742,12 @@ const boxFor = (url, sel) => { const m = boxIndex.get(url); if (!m || !sel) retu
   return hits.length === 1 ? hits[0][1] : null; };   // only when the selector names one place
 const checkByHand = [];
 const groupsByKey = new Map();
+// When one axe rule fails on many elements of a page, the owner gets one action for all of them, not a card each.
+// Every element keeps its own evidence card below.
+const MANY_AT = 6;
+const ruleCount = new Map();
+for (const f of findings) if (f.kind.startsWith("axe:") && !HUMAN_ONLY.has(f.label)) ruleCount.set(f.url + "|" + f.kind, (ruleCount.get(f.url + "|" + f.kind) || 0) + 1);
+const isMany = (f) => f.kind.startsWith("axe:") && !f.reviewerNote?.title && (ruleCount.get(f.url + "|" + f.kind) || 0) >= MANY_AT;
 for (const f of findings) {
   if (isReadableCloseup(f)) continue;                       // judged readable: evidence only, not a fix
   if (HUMAN_ONLY.has(f.label)) { checkByHand.push(f); continue; }
@@ -749,6 +755,7 @@ for (const f of findings) {
   // selector would merge unrelated problems on the same page.
   const ls = lastSel(f), one = /[.#\[]/.test(ls);
   const k = f.reviewerNote?.title ? `${f.url}|note|${f.reviewerNote.title}`   // one reviewer note over several tool cards = one fix
+    : isMany(f) ? `${f.url}|many|${f.kind}`
     : f.url + "|" + (one ? ls : `${f.sel || ""}|${f.title}`) + "|" + (ISSUES.get(f.kind)?.file || f.kind);
   (groupsByKey.get(k) || groupsByKey.set(k, []).get(k)).push(f);
 }
@@ -762,7 +769,8 @@ const acts = [...groupsByKey.values()].map((g) => {
   const toolSev = g.map((f) => f.reviewerNote?.now && f.reviewerNote.was !== f.reviewerNote.now ? f.reviewerNote.was : null).find(Boolean);
   // Rated for the task: the reviewer wrote this finding, or set a severity on the tool card (SKILL.md step 7).
   const byTask = g.some((f) => (f.kind === "note" && f.severity) || f.reviewerNote?.now);
-  return { g, lead, box, sev, toolSev, byTask, url: lead.url, labels: [...new Set(g.map((f) => f.label))].sort((a, b) => evOrder(a) - evOrder(b)) };
+  const many = g.every((f) => isMany(f) && f.kind === g[0].kind) ? g.length : 0;
+  return { g, lead, box, sev, toolSev, byTask, many, url: lead.url, labels: [...new Set(g.map((f) => f.label))].sort((a, b) => evOrder(a) - evOrder(b)) };
 }).sort((a, b) => sevOrder(a.sev) - sevOrder(b.sev) || evOrder(a.labels[0]) - evOrder(b.labels[0]));
 for (const a of acts) a.group = groupOf(a);
 let actionN = 0;
@@ -772,7 +780,7 @@ const whereOf = (a) => a.url === "(site-wide)" ? "every page" : pathOf(a.url);
 const actCard = (a) => { const fx = fixParts(a.lead, a.g); const p = a.g.map((f) => ISSUES.get(f.kind)).find(Boolean);
   const saw = a.lead.reviewerNote?.detail || a.lead.detail || a.g.find((f) => f.detail)?.detail || "";
   return `<li class="act" id="a${a.n}"><span class="num sev-${a.sev}" aria-hidden="true">${a.n}</span><div class="act-body">
-    <h3>${esc(plainTitle(a.lead))}</h3>
+    <h3>${esc(plainTitle(a.lead))}${a.many ? `, and ${a.many - 1} more like it` : ""}</h3>
     ${multiPage ? `<p class="muted where">${esc(whereOf(a))}</p>` : ""}
     <dl class="shape">
       ${saw ? `<dt>What I saw</dt><dd>${esc(clip(saw))}</dd>` : ""}
@@ -780,7 +788,7 @@ const actCard = (a) => { const fx = fixParts(a.lead, a.g); const p = a.g.map((f)
       <dt>Fix</dt><dd>${fx.line || "No fix written yet. Ask your agent to propose one."}${fx.more ? `<details class="steps"><summary>Steps</summary>${fx.more}</details>` : ""}</dd>
     </dl>
     <ul class="tags" aria-label="How it was found">${a.labels.map((l) => `<li class="tag ev-${LABELS.find((x) => x[0] === l)?.[1] || "not"}">${esc(l)}</li>`).join("")}<li class="tag sev-${a.sev}">${esc(a.sev === "unknown" ? "severity unknown" : a.sev)}${a.byTask ? (a.sev === "unknown" ? "" : " for the task") + (a.toolSev ? ` <span class="muted">(tool said ${esc(a.toolSev)})</span>` : "") : ` <span class="muted">(tool's rating, not rated for the task)</span>`}</li>${a.lead.criterion && /^\d/.test(a.lead.criterion) ? `<li class="tag plain">WCAG ${esc(a.lead.criterion)}</li>` : ""}</ul>
-    <p class="muted">Evidence: ${(() => { const seen = {}; return a.g.map((f) => { let t = (multiPage ? pathOf(f.url) + " " : "") + (f.viewports || []).join(" + ") || "details"; seen[t] = (seen[t] || 0) + 1; if (seen[t] > 1) t += ` (${seen[t]})`; return f._id ? `<a href="#${f._id}">${esc(t)}</a>` : esc(t); }).join(" · "); })()}</p>
+    <p class="muted">Evidence: ${(() => { const seen = {}; const shown = a.many ? a.g.slice(0, 8) : a.g; return shown.map((f) => { let t = (multiPage ? pathOf(f.url) + " " : "") + (f.viewports || []).join(" + ") || "details"; seen[t] = (seen[t] || 0) + 1; if (seen[t] > 1) t += ` (${seen[t]})`; return f._id ? `<a href="#${f._id}">${esc(t)}</a>` : esc(t); }).join(" · ") + (a.g.length > shown.length ? ` · and ${a.g.length - shown.length} more in the evidence below` : ""); })()}</p>
   </div></li>`; };
 let pinOpen = false;
 const pinMaps = [...pages.keys()].filter((u) => u !== "(site-wide)").map((url) => { const shot = pageShot(url), src = shot && img64(shot.file); if (!src) return "";
