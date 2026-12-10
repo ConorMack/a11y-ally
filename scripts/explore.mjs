@@ -207,7 +207,10 @@ async function walk({ fromTop = true, maxTabs = opts.maxTabs, onlyNew = false } 
       const html = (el.outerHTML.match(/^<[^>]*>/) || [""])[0].replace(/ data-a11y-[a-z]+="[^"]*"/g, "").slice(0, 240);
       const builder = !!el.closest("[id^='__framer-editorbar'], [id^='__framer-badge']");
       const media = el.matches("video[controls], audio[controls]");
-      return { html, id: el.dataset.a11yId || null, sel: s, role: el.getAttribute("role") || el.tagName.toLowerCase(), name, href: el.getAttribute("href"), focused, around: window.__a11yFocusAround?.(el) || {}, builder, media, isNew: el.dataset.a11yPre !== "1",
+      // Native date and time fields: Tab moves through their parts (month, day, year, picker) while
+      // activeElement stays on the input, just like a media player's controls.
+      const parts = el.matches("input:is([type=date i], [type=time i], [type=datetime-local i], [type=month i], [type=week i])");
+      return { html, id: el.dataset.a11yId || null, sel: s, role: el.getAttribute("role") || el.tagName.toLowerCase(), name, href: el.getAttribute("href"), focused, around: window.__a11yFocusAround?.(el) || {}, builder, media, parts, isNew: el.dataset.a11yPre !== "1",
         modal, box: [Math.round(r.x + scrollX), Math.round(r.y + scrollY), Math.round(r.width), Math.round(r.height)], contrast: window.__a11yContrast?.(el) || null, ring: window.__a11yRing?.(el) || null, obscured: window.__a11yObscured?.(el) || null, onScreen: r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && r.width > 0 && r.height > 0 };
     }, styleKeys);
     if (info.body) { if (stops.length) break; else continue; }
@@ -216,8 +219,9 @@ async function walk({ fromTop = true, maxTabs = opts.maxTabs, onlyNew = false } 
     // full screen…) inside the player while activeElement stays on the media element. Count the player
     // once, and don't blur/refocus it below: refocusing sends focus back to the player's first button,
     // which made every player look like a trap. Only a long run that never leaves is a trap (2026-11-09).
-    if (info.media && key === lastKey) {
-      if (++mediaRun > 20) { trap = { at: info.sel, name: info.name, afterStops: stops.length, note: "Tab stayed inside the media player's controls" }; break; }
+    // Date and time fields do the same with their parts (audit 2026-12-10: every date field looked like a trap).
+    if ((info.media || info.parts) && key === lastKey) {
+      if (++mediaRun > 20) { trap = { at: info.sel, name: info.name, afterStops: stops.length, note: info.parts ? "Tab stayed inside the date or time field's parts" : "Tab stayed inside the media player's controls" }; break; }
       continue;
     }
     lastKey = key; mediaRun = 0;
