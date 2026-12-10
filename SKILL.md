@@ -86,7 +86,7 @@ Put every note about the app under `app/` in the user's working directory, unles
 | Keyboard can't reach or leave it | explore.mjs unreached, fake clickable, trap, mouse-only, Escape, keyboard path (Tab walk); `scrollable-region-focusable` | `keyboard-access.md` |
 | No visible, faint or hidden focus | explore.mjs no focus change, off screen, faint ring (under 3:1), focus covered by other content | `focus-not-visible.md` |
 | Toggle with no state | explore.mjs toggle with no state | `toggle-no-state.md` |
-| Heading structure | `heading-order`, `page-has-heading-one`, `empty-heading` (best practice, run separately); scan.mjs heading outline and checks | `heading-structure.md` |
+| Heading structure | `heading-order`, `page-has-heading-one`, `empty-heading` (best practice, run with the scan's chosen best-practice set); scan.mjs heading outline and checks | `heading-structure.md` |
 | Motion | motion.mjs keeps moving, moves past 5 s, plays on load, starts on scroll, animated images (GIF/APNG/WebP) | `motion.md` |
 | Video captions | motion.mjs video with sound and no captions, empty or broken track, silent video, looping video, embedded player; `video-caption` | `video-captions.md` |
 | Sound that plays on its own | motion.mjs autoplay with sound (playing, or blocked here) | `autoplay-sound.md` |
@@ -135,7 +135,7 @@ JSON fields: `axeVersion`, `viewport`, `httpStatus`, `title`, `counts`, `violati
 
 - If it prints `SCAN_SETUP_NEEDED`, tell the user the one-time setup command it printed (`npm run setup` in `scripts/`, about 150 MB for Chromium). Ask before running it. If they decline, skip to step 2 and say the scan was not run.
 - Each URL gets `app/scans/<page>.json` and `<page>.png`. Read the JSON. Look at the PNG: it is your screenshot for `inferred` visual findings.
-- `violations` are `tool-verified`. Cite the rule `id` and an element selector. Each rule's `tags` name the criteria it tests: `wcag143` means 1.4.3. Rules tagged only `best-practice` map to no criterion.
+- `violations` are `tool-verified`. Cite the rule `id` and an element selector. Each rule's `tags` name the criteria it tests: `wcag143` means 1.4.3. Rules tagged only `best-practice` map to no criterion. Besides the WCAG-tagged rules, the scan runs a chosen set of best-practice rules (`BEST_PRACTICE_RULES` in scan.mjs: headings, dialog and tree-item names, `aria-text`, role conflicts, `label-title-only` and a few table and focus rules). Call those best practice, never a WCAG failure. `region` and the landmark rules are left out on purpose: on Framer sites they flag template structure the owner can't change.
 - `incomplete` means axe could not decide (often contrast over images, or ambiguous ARIA). These are `needs-human-test`, not violations.
 - If the JSON has `error`, that screen is `not-checked`. Say why. The script refuses to scan 4xx/5xx pages and bot-check pages, so a challenge page is never reported as the app. Never try to get past a bot check. Ask for a local or staging URL.
 - axe accepts a placeholder as a field's label. Fields with only a placeholder are `inferred` problems from the markup or screenshot (the hint vanishes on typing), not scan results.

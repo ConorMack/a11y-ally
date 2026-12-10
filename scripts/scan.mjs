@@ -144,10 +144,17 @@ for (const url of opts.urls) {
     const withoutBuilder = (b) => BUILDER_UI.reduce((x, sel) => x.exclude(sel), b);
     const results = await withoutBuilder(new AxeBuilder({ page }))
       .options({ runOnly: { type: "tag", values: opts.tags }, rules: { "label-content-name-mismatch": { enabled: true } } }).analyze();
-    // Heading rules are tagged best-practice, so the WCAG tag filter above never runs them (A11Y-09).
-    // Run them separately; the report labels them best practice, not WCAG failures.
-    const HEADING_RULES = ["heading-order", "page-has-heading-one", "empty-heading"];
-    try { const bp = await withoutBuilder(new AxeBuilder({ page })).withRules(HEADING_RULES).analyze();
+    // Best-practice rules aren't WCAG-tagged, so the tag filter above never runs them (A11Y-09). Run a chosen set
+    // separately; the report labels them best practice, not WCAG failures. Chosen from Russ Weakley's rule pages
+    // (scripts/bench) and a probe of 11 live Framer sites (2026-12-10): these caught real problems the scan missed
+    // (nameless dialogs and tree items, role conflicts) and fired on none of the 11 home pages. Left out: region
+    // (8 of 11 sites, 198 elements, template structure the owner can't change), the landmark rules (same), and
+    // experimental rules such as focus-order-semantics (7 sites, 86 elements: worth its own check, not here).
+    const BEST_PRACTICE_RULES = ["heading-order", "page-has-heading-one", "empty-heading",
+      "aria-dialog-name", "aria-treeitem-name", "aria-text", "presentation-role-conflict", "aria-allowed-role",
+      "label-title-only", "image-redundant-alt", "empty-table-header", "table-duplicate-name", "scope-attr-valid",
+      "tabindex", "accesskeys", "skip-link"];
+    try { const bp = await withoutBuilder(new AxeBuilder({ page })).withRules(BEST_PRACTICE_RULES).analyze();
       for (const v of bp.violations) if (!results.violations.some((x) => x.id === v.id)) results.violations.push(v);
       for (const v of bp.incomplete) if (!results.incomplete.some((x) => x.id === v.id)) results.incomplete.push(v);
     } catch {}
