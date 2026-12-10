@@ -56,7 +56,7 @@ if (before.url !== after.url) warnings.push(`Different URLs: ${before.url} vs ${
 if (before.viewport !== after.viewport) warnings.push(`Different viewports: ${before.viewport} vs ${after.viewport}.`);
 if (JSON.stringify(before.clicks || []) !== JSON.stringify(after.clicks || [])) warnings.push("Different --click steps, so the scans may show different states.");
 const truncated = [...(before.violations || []), ...(after.violations || [])].some((r) => r.nodeCount > (r.nodes || []).length);
-if (truncated) warnings.push("Some rules hit more than 15 elements; only the first 15 per rule are compared. Rule totals below are exact.");
+if (truncated) warnings.push("Some rules hit more than 200 elements; only the first 200 per rule are compared. Rule totals below are exact.");
 
 // Rule-level totals (exact, not limited to 15 nodes).
 const totals = {};

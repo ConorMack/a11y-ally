@@ -168,7 +168,9 @@ for (const url of opts.urls) {
     // Keep violations and "incomplete" (axe could not decide: these are needs-human-test).
     const trim = (r) => ({
       id: r.id, impact: r.impact, help: r.help, helpUrl: r.helpUrl, tags: r.tags,
-      nodes: r.nodes.slice(0, 15).map((n) => ({ target: n.target, html: n.html.slice(0, 300), summary: n.failureSummary })),
+      // Keep every failing element (up to 200, for file size): at 15, real pages lost most of their failures
+      // (52 images with no alt on one pilot site, 15 shown), and failures that appeared after a click.
+      nodes: r.nodes.slice(0, 200).map((n) => ({ target: n.target, html: n.html.slice(0, 300), summary: n.failureSummary })),
       nodeCount: r.nodes.length,
     });
     report.violations = results.violations.map(trim);
