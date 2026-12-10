@@ -253,6 +253,26 @@ for (const [url, p] of pages) for (const [vp, v] of Object.entries(p.views)) {
         detail: ((n.summary || "").replace(/^Fix (any|all) of the following:\s*/i, "").replace(/\s+/g, " ").trim() || "axe gave no reason.") + " Check by hand." + (i === 0 && r.nodeCount > ns.length ? ` ${r.nodeCount - ns.length} more element(s) not listed.` : "") });
     }
   }
+  // Chrome's accessibility tree gives these no name, and neither axe nor the Tab walk said so (explore.mjs chromeUnnamed).
+  // Match on attributes that don't change after load (Framer rewrites style and adds data-* attributes).
+  // axe shortens long values with "...", so a shortened value matches on its prefix.
+  const tagOf = (h) => { const o = (h || "").replace(/\s+/g, " ").match(/^<([a-z0-9-]+)([^>]*)>?/i); if (!o) return null;
+    const at = (n) => (o[2].match(new RegExp(`\\s${n}="([^"]*)"?`, "i")) || [])[1] || "";
+    return [o[1].toLowerCase(), at("id"), at("class"), at("href"), at("name"), at("type"), at("role")]; };
+  const same = (a, b) => a === b || (a.endsWith("...") && b.startsWith(a.slice(0, -3))) || (b.endsWith("...") && a.startsWith(b.slice(0, -3)));
+  const flaggedKeys = [...(s?.violations || []), ...(s?.incomplete || [])].flatMap((r) => r.nodes.map((n) => tagOf(n.html))).filter(Boolean);
+  const isFlagged = (h) => { const k = tagOf(h); return !!k && flaggedKeys.some((f) => f.every((v, i) => same(v, k[i]))); };
+  const walkSels = new Set((v.explore?.keyboard?.unnamed || []).map((x) => x.sel));
+  for (const x of v.explore?.chromeUnnamed || []) {
+    if (isFlagged(x.html) || walkSels.has(x.sel)) continue;
+    // A field with a placeholder: axe counts the placeholder as its name and Chrome usually does too. Two Framer
+    // forms read as unnamed in Chrome anyway; until a screen reader settles why, don't claim "no name".
+    if (/^(textbox|searchbox|combobox)$/.test(x.role) && /\splaceholder="[^"]+"/i.test(x.html)) continue;
+    const role = x.role;
+    add(url, vp, { kind: "chrome-unnamed", sel: x.sel, title: `Chrome gives this ${role} no name`, severity: "high", label: "tool-simulated", criterion: "4.1.2",
+      detail: `In Chrome's accessibility tree this ${role} has no name, so a screen reader would announce only "${role}". axe didn't flag it. Give it a name a person would use: visible text, a label, or aria-labelledby pointing at text that has words.`,
+      before: x.html, box: x.box });
+  }
   const k = v.explore?.keyboard;
   if (k) {
     // Keyboard path (A11Y-06, S3): the Tab walk drawn on a screenshot. Trap loops are cut at the first repeat.

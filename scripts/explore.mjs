@@ -459,6 +459,37 @@ if (!opts.mobile) report.keyboard.hoverContrast = await hoverCheck();
 // Accessibility tree, as text.
 try { report.ariaSnapshotFile = join(outDir, slug(opts.url) + suffix() + ".aria.txt"); writeFileSync(report.ariaSnapshotFile, await page.locator("body").ariaSnapshot()); }
 catch (e) { report.ariaSnapshotError = String(e.message || e).split("\n")[0]; }
+// Chrome as a second opinion on names (2026-12-10): ask Chrome's accessibility tree for the name of every element
+// whose role must have one. axe misses some (a dialog or meter with no name, a tree item named by an empty
+// element). report.mjs drops the ones axe or the Tab walk already flagged.
+const NEEDS_NAME = new Set(["button", "link", "checkbox", "radio", "switch", "textbox", "searchbox", "combobox", "listbox", "slider", "spinbutton",
+  "menuitem", "menuitemcheckbox", "menuitemradio", "option", "tab", "treeitem", "dialog", "alertdialog", "meter", "progressbar", "tooltip"]);
+// Not images: Chrome calls every plain <svg> an unnamed image, and on Framer those are decorative icons screen readers
+// skip (103 on one pilot site). axe's image-alt, svg-img-alt and role-img-alt already check the images that need a name.
+try {
+  const cdp = await ctx.newCDPSession(page);
+  await page.evaluate(() => { let i = 0; for (const el of document.querySelectorAll("button, input:not([type=hidden]), textarea, select, a[href], img, svg, dialog, meter, progress, summary, [role], [tabindex]")) {
+    if (el.closest("[id^='__framer-editorbar'], [id^='__framer-badge']")) continue; el.setAttribute("data-a11y-cn", String(i++)); } });
+  const { root } = await cdp.send("DOM.getDocument", { depth: -1, pierce: true });
+  const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: "[data-a11y-cn]" });
+  const empty = [];
+  for (const nodeId of nodeIds.slice(0, 1500)) {
+    let ax; try { ax = (await cdp.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false })).nodes[0]; } catch { continue; }
+    if (!ax || ax.ignored || !NEEDS_NAME.has(ax.role?.value) || (ax.name?.value || "").trim()) continue;
+    const { attributes } = await cdp.send("DOM.getAttributes", { nodeId });
+    empty.push({ cn: attributes[attributes.indexOf("data-a11y-cn") + 1], role: ax.role.value });
+  }
+  report.chromeUnnamed = await page.evaluate((list) => list.map(({ cn, role }) => { const el = document.querySelector(`[data-a11y-cn="${cn}"]`); if (!el) return null;
+    // A path that names this one element: up to the nearest id, nth-of-type at each step.
+    const part = (e) => { const tag = e.tagName.toLowerCase(); const same = [...(e.parentElement?.children || [])].filter((x) => x.tagName === e.tagName);
+      return same.length > 1 ? `${tag}:nth-of-type(${same.indexOf(e) + 1})` : tag; };
+    let e = el; const parts = [];
+    while (e && e.nodeType === 1) { if (e.id && /^[A-Za-z][\w-]*$/.test(e.id)) { parts.unshift("#" + e.id); break; } if (e === document.body) { parts.unshift("body"); break; } parts.unshift(part(e)); e = e.parentElement; }
+    const s = parts.join(" > ");
+    const r = el.getBoundingClientRect();
+    return { sel: s, role, html: (el.outerHTML.match(/^<[^>]*>/) || [""])[0].replace(/ data-a11y-[a-z]+="[^"]*"/g, "").slice(0, 1000), box: [Math.round(r.x + scrollX), Math.round(r.y + scrollY), Math.round(r.width), Math.round(r.height)] }; }).filter(Boolean), empty);
+  await page.evaluate(() => { for (const el of document.querySelectorAll("[data-a11y-cn]")) el.removeAttribute("data-a11y-cn"); });
+} catch (e) { report.chromeUnnamedError = String(e.message || e).split("\n")[0]; }
 
 if (opts.autoOpen) await autoOpen();
 await finish();
