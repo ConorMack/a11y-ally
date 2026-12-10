@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Native date and time fields: Tab moves through their parts (month, day, year, picker) while
+     document.activeElement stays on the input. explore.mjs must walk through them, not call them a
+     focus trap. Expected: no trap; the "After" button and the link at the end are reached.
+     #real-trap is a real trap the walk must still catch (open it with --click "#make-trap"). -->
+<html lang="en"><head><meta charset="utf-8"><title>Date fields</title></head>
+<body><main><h1>Book a visit</h1>
+<button type="button">Before</button>
+<label>Day <input type="date" id="day"></label>
+<label>Time <input type="time" id="time"></label>
+<label>When <input type="datetime-local" id="when"></label>
+<label>Month <input type="month" id="month"></label>
+<button type="button" id="after">After</button>
+<button type="button" id="make-trap">Make a trap</button>
+<div id="trapbox"></div>
+<a href="#end">The end</a>
+<script>
+document.getElementById("make-trap").onclick = () => {
+  const box = document.getElementById("trapbox");
+  box.innerHTML = '<input id="real-trap" aria-label="Stuck"> <input id="real-trap-2" aria-label="Stuck too">';
+  box.addEventListener("keydown", (e) => { if (e.key !== "Tab") return; e.preventDefault();
+    const a = document.getElementById("real-trap"), b = document.getElementById("real-trap-2");
+    (document.activeElement === a ? b : a).focus(); });
+  document.getElementById("real-trap").focus();
+};
+</script></main></body></html>
