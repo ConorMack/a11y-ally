@@ -160,6 +160,23 @@ function nameHear(sel, role, nowName, suggested) {
     fix: [`${proposal || "[name you choose]"}, ${role}`], fixNote: [given ? "proposed name" : proposal ? "suggested; your call" : "add a proposal in notes.json"],
     voice: nowName ? `Voice control: people click it by saying its name, here "${nowName}".` : "Voice control: people click a control by saying its name. This one has nothing to say." };
 }
+
+// Contrast axe couldn't decide: say why in plain words, and only offer a sampled ratio when the close-up is one layer.
+const OVERLAP = /bgOverlap|elmPartiallyObscur|overlap/i;
+const REASON_WORDS = { bgOverlap: "Something sits on top of this text, so axe couldn't see the colour behind it. In Framer and Squarespace this is often an invisible link, button or animation layer.",
+  elmPartiallyObscured: "Part of this text is covered by another element, so axe couldn't see the colour behind it.",
+  elmPartiallyObscuring: "This text box spills over other elements, so axe couldn't tell which one is behind the words.",
+  bgImage: "The text sits on an image, so there's no single background colour.", bgGradient: "The text sits on a gradient, so there's no single background colour." };
+const CONTRAST_MANUAL = "Check it yourself (2 minutes): 1. In your site editor, note the text colour of this text. 2. With a colour picker (Digital Color Meter on a Mac, or the eyedropper in Chrome's DevTools), hover the background right next to the letters, not a photo or bar elsewhere in the box. 3. Put both colours into a contrast checker such as WebAIM's. It passes at 4.5:1, or 3:1 for large text (24px, or about 19px bold). If the background changes behind the words (a photo, a bar, a gradient), check the part behind the words that is closest in colour to the text.";
+function contrastUndecidedDetail(c, j) {
+  const why = REASON_WORDS[c.reason] || (OVERLAP.test(c.why || "") ? REASON_WORDS.bgOverlap : c.why ? `axe: ${c.why}` : "");
+  const head = j ? `Judged from a screenshot: ${j.verdict}. ${j.note || ""} ` : c.file ? "Not judged yet. " : `${c.judgment} `;
+  const s = c.sampled;
+  const sample = !s?.text ? "" : s.layered || OVERLAP.test(c.reason || c.why || "")
+    ? ` The close-up ${s.layered ? "holds more than one layer" : "may hold more than one layer"}, so a colour sample from it can't be trusted (it can pick up the covering layer, not the text). No ratio is given. Use the check below.`
+    : ` Sampled from the close-up's pixels (approximate): ${s.lighter === "text" ? "light" : "dark"} text about ${s.text} on about ${s.background}, about ${s.ratio}:1. If the close-up doesn't look like these two colours, don't use this number.`;
+  return head + why + sample;
+}
 for (const [url, p] of pages) for (const [vp, v] of Object.entries(p.views)) {
   if (v.error && !v.scan && !v.explore) { add(url, vp, { kind: "error", title: "Page not checked", severity: "unknown", label: "not-checked", detail: v.error }); continue; }
   const s = v.scan;
@@ -177,9 +194,8 @@ for (const [url, p] of pages) for (const [vp, v] of Object.entries(p.views)) {
       add(url, vp, { kind: "contrast-undecided", sel: c.target, title: `Contrast axe couldn't decide: "${c.text || c.target}"`, keyExtra: (j ? `${j.verdict}|${j.note || ""}` : "unjudged") + "|" + (c.sampled?.background || ""),
         severity: j ? (hard ? "medium" : /border/i.test(j.verdict) ? "unknown" : "low") : "unknown",
         label: j ? (/border/i.test(j.verdict) ? "needs-human-test" : "inferred") : c.file ? "needs-human-test" : "not-checked", criterion: "1.4.3",
-        detail: (j ? `Judged from a screenshot: ${j.verdict}. ${j.note || ""}` : c.file ? `Not judged yet. axe: ${c.why}` : c.judgment)
-          + (c.sampled?.text ? ` Sampled from the close-up's pixels (approximate): ${c.sampled.text === c.sampled.background ? "" : `${c.sampled.lighter === "text" ? "light" : "dark"} text about ${c.sampled.text} on about ${c.sampled.background}, about ${c.sampled.ratio}:1`}. If the image looks different from this, trust the sampled colors.` : ""),
-        img: c.file, sampled: c.sampled });
+        detail: contrastUndecidedDetail(c, j),
+        img: c.file, sampled: c.sampled && !c.sampled.layered && !OVERLAP.test(c.reason || c.why || "") ? c.sampled : null, manual: CONTRAST_MANUAL });
     }
     for (const fl of s.fields?.placeholderOnly || []) add(url, vp, { kind: "field-placeholder-only", sel: fl.sel, title: `Field labeled only by its placeholder: "${fl.placeholder}"`, severity: "medium", label: "inferred", criterion: "3.3.2",
       detail: "axe accepts a placeholder as the field's name, so this passes the scan. But the hint disappears as soon as someone types, it's often low contrast, and some screen readers don't read it. A visible label fixes all three.",
@@ -615,6 +631,7 @@ const card = (f) => {
   ${f.reviewerNote ? `<p><strong>Reviewer:</strong> ${esc(f.reviewerNote.detail || f.reviewerNote.title)}${f.reviewerNote.now && f.reviewerNote.now !== f.reviewerNote.was ? ` <span class="muted">(severity changed from ${esc(f.reviewerNote.was)} to ${esc(f.reviewerNote.now)} by the reviewer)</span>` : ""}</p>` : ""}
   ${pic ? `<figure><img src="${pic}" alt="Close-up of ${esc(f.sel || "the element")} as it appeared in the browser"><figcaption class="muted">Close-up from the browser${f.sel ? `: <code>${esc(f.sel)}</code>` : ""}</figcaption></figure>` : ""}
   ${(() => { const x = fixFor(f); return x ? fixView(x) : f.before ? `<div class="code"><p class="eyebrow">Markup</p><pre><code>${esc(f.before)}</code></pre></div>` : ""; })()}
+  ${f.manual ? `<p><strong>Manual check.</strong> ${esc(f.manual)}</p>` : ""}
   ${f.contrast ? tuner(f.contrast, id) + simulate(f.contrast) : ""}
   ${f.frames ? f.frames.map((g) => `<div class="frames-wrap"><p class="eyebrow">With reduced motion on (${esc(g.vp)})</p><div class="frames">${g.list.map((fr) => { const src = img64(fr.file, "image/jpeg"); const c = g.crop; const im = `<img src="${src}" alt="The ${c ? "moving part of the " : ""}page about ${fr.t} seconds after load, with reduced motion on"${c ? ` style="max-width:none;border:0;border-radius:0;width:${(c.vw / c.w * 100).toFixed(2)}%;margin-left:-${(c.x / c.w * 100).toFixed(2)}%;margin-top:-${(c.y / c.w * 100).toFixed(2)}%"` : ""}>`;
     return src ? `<figure>${c ? `<div class="crop" style="aspect-ratio:${c.w.toFixed(0)}/${c.h.toFixed(0)}">${im}</div>` : im}<figcaption class="muted">~${fr.t} s</figcaption></figure>` : ""; }).join("")}</div><p class="muted">${g.crop ? "Cropped to the area that moved. " : ""}Compare the frames: anything in a different place is still moving.</p>${g.list.length > 1 ? `<div class="kp-controls"><button type="button" class="chip fb-play">Play the frames as a clip</button></div><p class="muted fb-status" role="status" aria-live="polite"></p><p class="muted">With the fix (preview): it would hold still, like the first frame.</p>` : ""}</div>`).join("") : ""}

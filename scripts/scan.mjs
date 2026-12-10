@@ -196,7 +196,8 @@ for (const url of opts.urls) {
       report.contrastShots = [];
       for (const [i, n] of cc.nodes.slice(0, 12).entries()) {
         const shot = { target: n.target.join(" "), text: n.html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 80),
-          why: (n.any || []).map((c) => c.message).join(" ").slice(0, 200), label: "inferred", judgment: "not judged yet" };
+          why: (n.any || []).map((c) => c.message).join(" ").slice(0, 200), label: "inferred", judgment: "not judged yet",
+          reason: (n.any || []).map((c) => c.data?.messageKey).find(Boolean) || null }; // e.g. bgOverlap, bgImage, bgGradient
         const r = await closeUp(page, shot.target, `${base}-contrast-${i + 1}.png`);
         if (r.file) shot.sampled = await sampleColors(context, r.file); // R5: the colors actually in the image
         if (r.text) shot.text = r.text;
@@ -395,7 +396,10 @@ async function sampleColors(context, file) {
       const bg = bins[0]; if (!bg) return null;
       const text = bins.slice(1).find((b) => ratio(b.rgb, bg.rgb) > 1.5 && b.share > 0.005);
       return { label: "approximate, sampled from the close-up", background: hex(bg.rgb), backgroundShare: Math.round(bg.share * 100), text: text ? hex(text.rgb) : null, textShare: text ? Math.round(text.share * 100) : null,
-        ratio: text ? Math.round(ratio(text.rgb, bg.rgb) * 10) / 10 : null, lighter: text ? (lum(text.rgb) > lum(bg.rgb) ? "text" : "background") : null };
+        ratio: text ? Math.round(ratio(text.rgb, bg.rgb) * 10) / 10 : null,
+        // Text glyphs rarely fill more than a quarter of a close-up. More than that, or a third big colour,
+        // means the crop holds another layer (a photo, a bar, a card) and "text" may be that layer.
+        layered: !!text && (text.share > 0.25 || bins.filter((b) => b.share >= 0.05).length > 2), lighter: text ? (lum(text.rgb) > lum(bg.rgb) ? "text" : "background") : null };
     }, data);
   } catch { return null; } finally { await pg?.close().catch(() => {}); }
 }

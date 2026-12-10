@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- Contrast axe can't decide because of overlapping layers (bgOverlap).
+     Expected with scan.mjs + report.mjs: #pass passes; #fail is a color-contrast violation (~2.84:1);
+     #o0, #o1, #o2, #o3 are contrastShots with reason bgOverlap. #o2 and #o3 have sampled.layered = true
+     (their samples would claim a pass: the real pairs fail). No #o* card shows a ratio; each has the manual check. -->
+<html lang="en"><head><meta charset="utf-8"><title>Stand-in: contrast with overlapping layers</title>
+<style>
+ body{margin:0;font-family:Arial,sans-serif;background:#fff;color:#1a1a1a}
+ section{position:relative;padding:24px 32px;margin:0 0 24px}
+ .row{position:relative;width:640px;font-size:22px;line-height:1.4}
+ #pass{color:#1a1a1a}                      /* known pass: 17.4:1 */
+ #fail{color:#999999}                      /* known fail: 2.85:1 */
+ #o1{color:#181818;background:#f8f8f8;font-size:56px;font-weight:600;width:auto}
+ .pill{position:absolute;top:-10px;left:220px;width:110px;height:22px;border:1px solid #aaa;border-radius:12px;background:#fff}
+ #o2{color:#9a9a9a}                        /* fails on white: 2.77:1 */
+ .photo{position:absolute;top:0;right:0;width:390px;height:100%;background:#1e1e1e}
+ #o3{color:#777777}                        /* on white 4.48:1, just under 4.5 */
+ .cover{position:absolute;inset:0;background:transparent} /* Framer-style link/interaction layer */
+ .bar{position:absolute;left:0;top:8px;width:640px;height:18px;background:rgba(0,0,0,.6)}
+</style></head><body>
+
+<section><p id="pass" class="row">Known pass: dark grey on white</p></section>
+<section><p id="fail" class="row">Known fail: light grey on white</p></section>
+<section><div class="row" style="width:auto"><h2 id="o1" style="margin:0">Conor Mack</h2><span class="pill" aria-hidden="true"></span><a class="cover" href="#about" aria-label="About Conor"></a></div></section>
+<section><div class="row"><p id="o2" style="margin:0;height:120px">Book a call today</p><div class="photo" role="img" aria-label="Studio photo"></div><a class="cover" href="#book" aria-label="Book a call"></a></div></section>
+<section><div class="row"><p id="o0" style="margin:0;color:#1a1a1a">Overlapped control: dark grey on white</p><a class="cover" href="#x" aria-label="Control link"></a></div></section>
+<section><div class="row"><p id="o3" style="margin:0">Free shipping on orders over $50</p><div class="bar" aria-hidden="true"></div></div></section>
+</body></html>
